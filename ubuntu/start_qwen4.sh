@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+BASALT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ ! -x "$BASALT_ROOT/bin/basalt" ] && [ -x "$HOME/basalt/bin/basalt" ]; then
+    BASALT_ROOT="$HOME/basalt"
+fi
+
+if [[ -f "$BASALT_ROOT/.basalt-config" ]]; then source "$BASALT_ROOT/.basalt-config"; fi
+VENV_DIR="$BASALT_ROOT/.venv"
+if [ -d "$VENV_DIR" ]; then
+    export PATH="$VENV_DIR/bin:$PATH"
+    SITE_PKGS=$("$VENV_DIR/bin/python" -c "import site; print(site.getsitepackages()[0])")
+    export LD_LIBRARY_PATH="${SITE_PKGS}/nvidia/cu13/lib:${SITE_PKGS}/nvidia/cublas/lib:${SITE_PKGS}/nvidia/cuda_runtime/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+
+# Cấu hình mặc định tối ưu cho RTX 5050 (8GB VRAM) trên Ubuntu 24.04
+MY_API_KEY="${MY_API_KEY:-CHANGE-ME-BEFORE-LAN-USE}"
+PORT="${PORT:-8080}"
+MAX_CONTEXT="${MAX_CONTEXT:-32768}"
+PLE_IO="${PLE_IO:-ram}"
+
+MODEL_FILE=$(find "$BASALT_ROOT/models" -maxdepth 2 -type f -name "*.basalt" -print -quit)
+if [ -z "$MODEL_FILE" ]; then
+    echo "[LỖI] Không tìm thấy file .basalt nào trong $BASALT_ROOT/models!"
+    exit 1
+fi
+
+if [ ! -x "$BASALT_ROOT/bin/basalt" ]; then
+    echo "[LỖI] Không tìm thấy file thực thi $BASALT_ROOT/bin/basalt!"
+    exit 1
+fi
+
+echo "Basalt Bin  : $BASALT_ROOT/bin/basalt"
+echo "Model File  : $MODEL_FILE"
+echo "Max Context : $MAX_CONTEXT tokens"
+echo "PLE I/O     : $PLE_IO"
+echo "LAN Access  : http://0.0.0.0:$PORT (API Key enabled)"
+echo ""
+
+cd "$BASALT_ROOT"
+exec "$BASALT_ROOT/bin/basalt" serve "$MODEL_FILE" \
+  --host 0.0.0.0 \
+  --port "$PORT" \
+  --api-key "$MY_API_KEY" \
+  --kv k8v4 \
+  --kv-resident 20480 \
+  --max-context "$MAX_CONTEXT" \
+  --ple-io "$PLE_IO"

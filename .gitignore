@@ -1,0 +1,22 @@
+# Bỏ qua trọng số model dung lượng lớn
+models/*.basalt
+models/*.gguf
+models/*.safetensors
+*.basalt
+*.gguf
+
+# Bỏ qua binary thực thi & thư viện CUDA DLL/SO
+bin/
+*.exe
+*.dll
+*.so
+*.so.*
+
+# Bỏ qua môi trường ảo và file chứa khóa bí mật
+.venv/
+venv/
+__pycache__/
+key.txt
+*.log
+
+.basalt-config
