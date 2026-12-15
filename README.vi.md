@@ -10,7 +10,7 @@ Bộ cài này chạy Qwen4-35B-A3B trên máy có GPU NVIDIA. Bộ cài chọn 
 
 - Dùng Windows 10/11 x64 hoặc Ubuntu 24.04 x86-64 với driver NVIDIA R580 trở lên cho CUDA 13. Chạy `nvidia-smi` để kiểm tra.
 - Dành ít nhất 38 GiB trống cho model và thêm dung lượng cho môi trường Python, thư viện CUDA và file tạm.
-- Chạy các lệnh cài đặt từ thư mục gốc của repo. Thay đường dẫn ví dụ nếu máy không có ổ `E:` hoặc bạn muốn cài ở nơi khác.
+- Chạy các lệnh cài đặt từ thư mục gốc của repo.
 
 ```sh
 git clone https://github.com/tuyenhm68/basalt-qwen4-local-kit.git
@@ -27,14 +27,17 @@ cd basalt-qwen4-local-kit
 
 ## Windows
 
-### 1. Chuẩn bị PowerShell
+### Cài đặt bằng một lệnh
 
-Mở PowerShell tại thư mục gốc repo. Chỉ chạy lệnh tương ứng với phần mềm còn thiếu. Sau khi WinGet hoàn tất, tiếp tục trong cùng cửa sổ.
+Mở PowerShell tại thư mục gốc repo và chạy lệnh sau để cài mới. Lệnh tạo khóa API ngẫu nhiên. Nếu đã có khóa, thay `([guid]::NewGuid().ToString("N"))` bằng khóa hiện dùng.
 
 ```powershell
-winget install -e --id Microsoft.VCRedist.2015+.x64
-winget install -e --id Anaconda.Miniconda3
+.\windows\Install-Basalt-Windows.ps1 -ApiKey ([guid]::NewGuid().ToString("N"))
 ```
+
+Sau khi kiểm tra GPU và driver, script chỉ cài thành phần còn thiếu. Script tải [Visual C++ Redistributable x64](https://aka.ms/vc14/vc_redist.x64.exe) từ Microsoft và [Miniconda x64](https://repo.anaconda.com/miniconda/Miniconda3-latest-Windows-x86_64.exe) từ Anaconda, rồi kiểm tra chữ ký số trước khi chạy. Không cần WinGet. Windows có thể yêu cầu quyền quản trị khi cài Visual C++. Nếu có thông báo cần khởi động lại, hãy khởi động lại Windows rồi chạy lại lệnh trên.
+
+Miniconda được cài riêng cho người dùng hiện tại trong `$env:USERPROFILE\miniconda3`, không thay Python mặc định và không thêm thư mục Python vào `PATH`. Script tạo môi trường `basalt` với Python 3.12, cài các DLL CUDA 13, tải model và tạo launcher.
 
 Bộ cài tìm `CONDA_EXE`, sau đó kiểm tra `PATH` và các thư mục cài Miniconda, Anaconda hoặc Miniforge thông dụng. Nếu cài ở nơi khác, đặt biến `$env:CONDA_EXE` trỏ tới tệp thực thi trước khi chạy bộ cài.
 
@@ -42,25 +45,18 @@ Khi cài đầy đủ, script chạy `conda init --user` cho CMD và PowerShell 
 
 Sau khi cài, mở lại CMD hoặc PowerShell và kiểm tra bằng `conda --version` và `conda env list`. Không cần chạy lại `conda init --user` mỗi khi khởi động máy.
 
-### 2. Kiểm tra và cài đặt
-
-`-CheckOnly` hiển thị GPU, bản Basalt, model và context dự kiến mà không cài phần mềm. Lệnh cài tạo môi trường Conda `basalt` với Python 3.12, cài các DLL CUDA 13, tải model và tạo launcher.
-
-```powershell
-.\windows\Install-Basalt-Windows.ps1 -CheckOnly
-$key = [guid]::NewGuid().ToString("N")
-.\windows\Install-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -ApiKey $key
-```
+### Tùy chọn cài đặt
 
 | Tùy chọn | Tác dụng |
 |---|---|
+| `-CheckOnly` | Xem GPU, context, model và thành phần còn thiếu mà không tải hay cài đặt. |
 | `-ModelOnly` | Chỉ tải hoặc tải tiếp model, giữ nguyên môi trường và launcher. |
 | `-InstallDir` | Mặc định là `$HOME\basalt`. |
 | `-SkipModelDownload` | Dùng model riêng. Đặt file `.basalt` trong `$HOME\basalt\models`. |
 | `-Port 8080` | Chọn cổng HTTP. |
 | `-OpenFirewall` | Mở cổng TCP trên mạng Private và Domain. Cần quyền quản trị. |
 
-### 3. Khởi động và thử chat
+### Khởi động và thử chat
 
 Launcher Windows mặc định bật nhận ảnh bằng `--vision dynamic`. Nếu model riêng của bạn thiếu `vision/mmproj`, hãy bỏ `--vision dynamic` khỏi launcher.
 

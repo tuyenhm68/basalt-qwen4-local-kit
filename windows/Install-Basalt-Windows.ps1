@@ -74,7 +74,71 @@ Write-Host "==========================================================" -Foregro
 Write-Host "   BASALT + QWEN4-35B-A3B ONE-CLICK INSTALLER (WINDOWS)   " -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-# 1. Tao cau truc thu muc
+# Kiem tra va cai cac thanh phan con thieu
+function Test-VCRuntimeX64 {
+    $hive = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+    try {
+        $key = $hive.OpenSubKey('SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64')
+        if (!$key) { return $false }
+        try { return ($key.GetValue('Installed', 0) -eq 1) }
+        finally { $key.Dispose() }
+    } finally { $hive.Dispose() }
+}
+
+function Install-BasaltPrerequisite([ValidateSet('VCRedist','Miniconda')]$Name) {
+    if ($Name -eq 'VCRedist') {
+        $url = 'https://aka.ms/vc14/vc_redist.x64.exe'
+        $publisher = 'Microsoft Corporation'
+        $arguments = '/install /quiet /norestart'
+    } else {
+        $url = 'https://repo.anaconda.com/miniconda/Miniconda3-latest-Windows-x86_64.exe'
+        $publisher = 'Anaconda, Inc.'
+        $target = Join-Path $env:USERPROFILE 'miniconda3'
+        if (Test-Path -LiteralPath $target) {
+            throw "Da co $target nhung khong tim thay conda.exe. Kiem tra thu muc hoac dat CONDA_EXE."
+        }
+        # NSIS requires /D to be the final argument, without quotes.
+        $arguments = "/InstallationType=JustMe /RegisterPython=0 /AddToPath=0 /S /D=$target"
+    }
+    $file = Join-Path ([IO.Path]::GetTempPath()) ("basalt-$Name-" + [guid]::NewGuid() + '.exe')
+    try {
+        Write-Host "Dang tai $Name tu $url"
+        Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing
+        $signature = Get-AuthenticodeSignature -LiteralPath $file
+        if ($signature.Status -ne 'Valid' -or
+            $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ne $publisher) {
+            throw "Chu ky so $Name khong hop le hoac sai nha phat hanh. Da dung cai dat."
+        }
+        Write-Host "Dang cai $Name..."
+        $process = Start-Process -FilePath $file -ArgumentList $arguments -Wait -PassThru -WindowStyle Hidden
+        if ($process.ExitCode -in 3010,1641) {
+            throw "Can khoi dong lai Windows sau khi cai $Name. Sau do chay lai script."
+        }
+        if ($process.ExitCode -ne 0) { throw "Cai $Name that bai (ma $($process.ExitCode))." }
+    } finally {
+        if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }
+    }
+}
+
+function Initialize-BasaltPrerequisites([switch]$Preview) {
+    $helper = Join-Path $PSScriptRoot 'Find-Conda.ps1'
+    $vc = Test-VCRuntimeX64
+    $found = & $helper -Optional
+    if ($vc) { Write-Host 'Visual C++ x64: da cai' }
+    else { Write-Host 'Visual C++ x64: se cai tu Microsoft' }
+    if ($found) { Write-Host "Conda: $found" }
+    else { Write-Host 'Miniconda: se cai tu Anaconda' }
+    if ($Preview) { return }
+    if (!$vc) {
+        Install-BasaltPrerequisite VCRedist
+        if (!(Test-VCRuntimeX64)) { throw 'Khong tim thay Visual C++ x64 sau khi cai.' }
+    }
+    if (!$found) {
+        Install-BasaltPrerequisite Miniconda
+        if (!(& $helper -Optional)) { throw 'Khong tim thay Conda sau khi cai Miniconda.' }
+    }
+}
+
 $InstallDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallDir)
 $BinDir   = Join-Path $InstallDir "bin"
 $ModelDir = Join-Path $InstallDir "models"
@@ -157,6 +221,7 @@ if ($ComputeCap -eq '8.6') {
     $ModelHash = '09bc931b1a7b8e2544fcc2b9d8c567f72e778fd4b4cbad0d7c21f7a74e3d07c0'
 }
 $ModelUrl = "https://huggingface.co/$ModelRepo/resolve/$Revision/$Pack"
+if (!$ModelOnly) { Initialize-BasaltPrerequisites -Preview:$CheckOnly }
 if ($CheckOnly) { return }
 if ($ModelOnly) {
     Receive-BasaltModel $ModelDir $Pack $ModelUrl $ModelSize $ModelHash

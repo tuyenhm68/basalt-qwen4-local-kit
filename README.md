@@ -10,7 +10,7 @@ Run Qwen4-35B-A3B locally on an NVIDIA GPU. The installer picks the Basalt build
 
 - Use Windows 10/11 x64 or Ubuntu 24.04 x86-64 with an NVIDIA R580 or newer driver for CUDA 13. Run `nvidia-smi` to check.
 - Allow at least 38 GiB for the model, plus space for Python, CUDA libraries and temporary files.
-- Run the installation commands from the repository root. Change the example paths if you do not have an `E:` drive or prefer another location.
+- Run the installation commands from the repository root.
 
 ```sh
 git clone https://github.com/tuyenhm68/basalt-qwen4-local-kit.git
@@ -27,14 +27,17 @@ cd basalt-qwen4-local-kit
 
 ## Windows
 
-### 1. Prepare PowerShell
+### Install with one command
 
-Open PowerShell at the repository root. Run only the commands for missing prerequisites. After WinGet finishes, continue in the same window.
+Open PowerShell at the repository root and run this command for a fresh installation. It generates a random API key. To reuse an existing key, replace `([guid]::NewGuid().ToString("N"))` with your key.
 
 ```powershell
-winget install -e --id Microsoft.VCRedist.2015+.x64
-winget install -e --id Anaconda.Miniconda3
+.\windows\Install-Basalt-Windows.ps1 -ApiKey ([guid]::NewGuid().ToString("N"))
 ```
+
+After checking the GPU and driver, the script installs only missing prerequisites. It downloads [Visual C++ Redistributable x64](https://aka.ms/vc14/vc_redist.x64.exe) from Microsoft and [Miniconda x64](https://repo.anaconda.com/miniconda/Miniconda3-latest-Windows-x86_64.exe) from Anaconda and verifies each digital signature before running the installer. WinGet is optional. Windows may ask for administrator approval for Visual C++. If prompted to restart, reboot Windows and run the same command again.
+
+Miniconda installs for the current user in `$env:USERPROFILE\miniconda3` without replacing the default Python or adding Python directories to `PATH`. The script creates the `basalt` environment with Python 3.12, installs CUDA 13 DLLs, downloads the model and writes the launcher.
 
 The installer checks `CONDA_EXE`, then `PATH` and common Miniconda, Anaconda and Miniforge folders. For a custom location, set `$env:CONDA_EXE` to the executable before running the installer.
 
@@ -42,25 +45,18 @@ A full install runs `conda init --user` for the current user's CMD and PowerShel
 
 After installation, reopen CMD or PowerShell and check `conda --version` and `conda env list`. You do not need to repeat `conda init --user` after a reboot.
 
-### 2. Check and install
-
-`-CheckOnly` previews the GPU, Basalt build, model and context without installing software. The installer creates a Python 3.12 Conda environment named `basalt`, installs CUDA 13 DLLs, downloads the model and writes the launcher.
-
-```powershell
-.\windows\Install-Basalt-Windows.ps1 -CheckOnly
-$key = [guid]::NewGuid().ToString("N")
-.\windows\Install-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -ApiKey $key
-```
+### Installation options
 
 | Option | Effect |
 |---|---|
+| `-CheckOnly` | Preview GPU, context, model and missing prerequisites without downloading or installing anything. |
 | `-ModelOnly` | Download or resume the model without changing the environment or launcher. |
 | `-InstallDir` | Defaults to `$HOME\basalt`. |
 | `-SkipModelDownload` | Supply your own `.basalt` file in `$HOME\basalt\models`. |
 | `-Port 8080` | Set the HTTP port. |
 | `-OpenFirewall` | Open the TCP port on Private and Domain networks. Requires administrator rights. |
 
-### 3. Start the server and test chat
+### Start the server and test chat
 
 Windows launchers enable image input by default with `--vision dynamic`. If your custom model lacks `vision/mmproj`, remove `--vision dynamic` from the launcher.
 

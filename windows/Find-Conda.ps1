@@ -1,5 +1,5 @@
 # Print the Conda command, or resolve a named environment for a batch launcher.
-param([string]$EnvName)
+param([string]$EnvName, [switch]$Optional)
 $ErrorActionPreference = 'Stop'
 function Find-CondaCommand {
     if ($env:CONDA_EXE -and (Test-Path -LiteralPath $env:CONDA_EXE -PathType Leaf)) {
@@ -15,6 +15,7 @@ function Find-CondaCommand {
             if (Test-Path -LiteralPath $exe -PathType Leaf) { return $exe }
         }
     }
+    if ($Optional) { return }
     throw 'Khong tim thay Conda. Chay winget install -e --id Anaconda.Miniconda3 hoac dat CONDA_EXE tro den conda.exe.'
 }
 $conda = Find-CondaCommand
