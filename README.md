@@ -97,23 +97,25 @@ bash install.sh
 
 The installer uses APT for missing system packages. Ubuntu may prompt for your `sudo` password. You do not need to install Python, pip or the CUDA Toolkit yourself. The script sets up a Python 3.12+ `.venv`, checks Basalt and the CUDA libraries, then downloads the appropriate model. Run the same command again to resume interrupted downloads.
 
-The default location is `~/basalt`. A random API key is stored in `~/basalt/.basalt-config` with mode `600`. Reinstalling preserves existing settings and keys, replacing the sample key if present. Use `API_KEY` or `PORT` to override them. Keep this file private.
+Basalt installs in the folder containing `install.sh`. Extract the repository to a drive with enough space and keep the folder after installation. A random API key is stored in `./.basalt-config` with mode `600`. Reinstalling preserves existing settings and keys, replacing the sample key if present. Use `API_KEY` or `PORT` to override them. Keep this file private.
 
 - Preview only: `bash install.sh --check`.
-- Custom folder: `bash install.sh "/mnt/ssd/Basalt"`. Substitute that path for `~/basalt` in subsequent commands.
-- Bring your own model: run `SKIP_MODEL_DOWNLOAD=1 bash install.sh` and put the `.basalt` file in `~/basalt/models/`.
+- Custom folder: `bash install.sh "/mnt/ssd/Basalt"`. Run the installed scripts from that directory.
+- Bring your own model: run `SKIP_MODEL_DOWNLOAD=1 bash install.sh` and put the `.basalt` file in `./models/`.
+
+If you already installed in `~/basalt`, run `bash install.sh ~/basalt` to keep using that directory. The default installation does not move existing files.
 
 ### 2. Start the server and test chat
 
 ```bash
-bash ~/basalt/start_qwen4.sh
+bash ./start_qwen4.sh
 ```
 
 Open a second terminal to send a prompt.
 
 ```bash
-bash ~/basalt/ask.sh "Hello"
-bash ~/basalt/ask.sh --notk "Explain MoE in one sentence"
+bash ./ask.sh "Hello"
+bash ./ask.sh --notk "Explain MoE in one sentence"
 ```
 
 ## Resume a download
@@ -125,7 +127,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt
 ```
 
 ```bash
-bash ubuntu/download_model.sh ~/basalt
+bash ./download_model.sh
 ```
 
 <a id="update"></a>
@@ -133,7 +135,7 @@ bash ubuntu/download_model.sh ~/basalt
 
 On every start, the Windows and Ubuntu launchers check GitHub Releases for the latest stable x64 build matching the first GPU in `nvidia-smi`. The GitHub request times out after five seconds. If a newer version is available, type **Y** or **Yes** to download, verify and install it before the server starts. **Enter** or **N** keeps the installed version. Offline and noninteractive starts continue without updating. If an approved update fails, review the error before restarting.
 
-To skip the startup check, set `$env:BASALT_CHECK_UPDATES = "0"` in PowerShell before starting the batch file or run `BASALT_CHECK_UPDATES=0 bash ~/basalt/start_qwen4.sh`. This does not disable manual updates.
+To skip the startup check, set `$env:BASALT_CHECK_UPDATES = "0"` in PowerShell before starting the batch file or run `BASALT_CHECK_UPDATES=0 bash ./start_qwen4.sh`. This does not disable manual updates.
 
 Existing installations need the updated launcher and `basalt_update.py`. On Ubuntu, run `bash ubuntu/start_qwen4.sh` from the updated checkout for the default installation. On Windows, back up your launcher and rerun the installer with your existing installation directory, API key and port, then use the generated `Start-Qwen4.bat`. Custom launchers and direct engine invocations do not automatically gain this feature.
 
@@ -144,7 +146,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-
 ```
 
 ```bash
-bash ubuntu/update_basalt_ubuntu.sh ~/basalt --check-only
+bash ./update_basalt_ubuntu.sh --check-only
 ```
 
 **2. Apply an update.** Stop Basalt with Ctrl+C in its terminal. Run one of the commands below, then restart with your usual launcher and test a prompt. Do not start the server while files are being replaced.
@@ -154,7 +156,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-
 ```
 
 ```bash
-bash ubuntu/update_basalt_ubuntu.sh ~/basalt
+bash ./update_basalt_ubuntu.sh
 ```
 
 **3. Roll back if needed.** Stop Basalt first. These commands restore the last saved installation without contacting GitHub. Use this option after an interrupted file replacement as well.
@@ -164,7 +166,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-
 ```
 
 ```bash
-bash ubuntu/update_basalt_ubuntu.sh ~/basalt --rollback
+bash ./update_basalt_ubuntu.sh --rollback
 ```
 
 ### What changes
@@ -188,7 +190,7 @@ Open [Basalt UI](http://localhost:8080/), enter the key and click **Connect**. P
 | Anthropic Messages | `POST /v1/messages` |
 
 - **Windows** — `ask.bat` reads the key and port from `Start-Qwen4.bat` or `run_qwen.bat` in the same directory.
-- **Ubuntu** — `ask.sh` and the server share `~/basalt/.basalt-config`. Restart the server after changing `MY_API_KEY` or `PORT`.
+- **Ubuntu** — `ask.sh` and the server share `./.basalt-config`. Restart the server after changing `MY_API_KEY` or `PORT`.
 - **LAN** — Replace `localhost` with the server IP. When running `ask` remotely, set `ASK_URL` to the full Chat Completions URL and set `ASK_KEY` in the same terminal. Use a trusted private network because HTTP does not encrypt keys or messages.
 
 For Claude Code in Bash, set `ASK_KEY` first and replace `SERVER_IP` with the actual address.
@@ -218,7 +220,7 @@ These token counts are starting points for a single GPU. Systems with less than 
 |---|---|
 | `401`, `403` | Compare the client key with `MY_API_KEY` on the intended server. Check whether `ASK_KEY` overrides it. |
 | Model missing | Check the `models` folder. If it only contains a `.part` file, resume the download. |
-| Out of VRAM | Lower `MAX_CONTEXT` in the generated Windows launcher or run `MAX_CONTEXT=16384 bash ~/basalt/start_qwen4.sh`. Use an Ampere-compatible pack on RTX 30. |
+| Out of VRAM | Lower `MAX_CONTEXT` in the generated Windows launcher or run `MAX_CONTEXT=16384 bash ./start_qwen4.sh`. Use an Ampere-compatible pack on RTX 30. |
 | `k8v4` streaming error | Remove `--kv-resident` from older launchers. |
 | Missing CUDA DLL or Python module | Check the driver, Python version and installed environment. Rerun the installer with the same key to repair dependencies. |
 | `Bad substitution` | Run the script with Bash. |

@@ -5,7 +5,10 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 export HOME="$tmp/test home"
-root="$HOME/basalt"
+root="$tmp/repo with spaces"
+mkdir -p "$HOME" "$root"
+cp -R "$repo/ubuntu" "$repo/install.sh" "$root/"
+printf 'import sys\nprint(sys.argv[2])\n' > "$root/basalt_update.py"
 mkdir -p "$root"/{.venv/bin,bin,serve,models}
 unset API_KEY MY_API_KEY MAX_CONTEXT PORT PLE_IO
 export SKIP_MODEL_DOWNLOAD=1
@@ -20,12 +23,13 @@ nvidia-smi() { echo 'RTX 5050, 8192, 12.0, 590.00'; }
 getconf() { echo 'glibc 2.39'; }
 export -f nvidia-smi getconf
 # A fixture pretends to be a compatible venv. Use real Python for config handling.
+export TEST_PYTHON=$(type -P python3)
 cat > "$root/.venv/bin/python3" <<'EOF'
 #!/usr/bin/env bash
 case "$1" in
     -m) [[ $2 == pip ]];;
-    -c) if [[ $2 == *sys.version_info* ]]; then exit 0; fi; exec python3 "$@" ;;
-    *) exec python3 "$@" ;;
+    -c) if [[ $2 == *sys.version_info* ]]; then exit 0; fi; exec "$TEST_PYTHON" "$@" ;;
+    *) exec "$TEST_PYTHON" "$@" ;;
 esac
 EOF
 chmod +x "$root/.venv/bin/python3"
@@ -33,9 +37,24 @@ printf '#!/bin/sh\nexit 0\n' > "$root/bin/basalt"
 touch "$root/serve/server.py" "$root/requirements.txt"
 cd "$tmp"
 run_install() {
-    bash "$repo/install.sh" </dev/null >/dev/null
+    bash "$root/install.sh" </dev/null >/dev/null
 }
 run_install
+[[ ! -e "$HOME/basalt" && ! -e "$tmp/.basalt-config" ]]
+legacy="$HOME/legacy install"
+mkdir -p "$legacy"
+ln -s "$root/.venv" "$legacy/.venv"
+printf x > "$root/models/local.basalt"
+nvidia-smi() { echo 12.0; }
+for dir in "$root" "$root/ubuntu"; do
+    [[ $(bash "$dir/update_basalt_ubuntu.sh" --check-only) == "$root" ]]
+    [[ $(bash "$dir/update_basalt_ubuntu.sh" "$legacy" --check-only) == "$legacy" ]]
+    [[ $(bash "$dir/start_qwen4.sh") == *"$root/models/local.basalt"* ]]
+    [[ $(bash "$dir/download_model.sh") == *"$root/models/local.basalt"* ]]
+done
+mv "$root/models/local.basalt" "$tmp/local.basalt"
+nvidia-smi() { echo 'RTX 5050, 8192, 12.0, 590.00'; }
+echo 'PASS repo default, launcher, download and explicit updater path'
 config="$root/.basalt-config"
 [[ $(stat -c %a "$config") == 600 && -x "$root/start_qwen4.sh" && -x "$root/ask.sh" ]]
 (

@@ -5,7 +5,10 @@ if [ -z "${BASH_VERSION:-}" ]; then
 fi
 set -euo pipefail
 
-INSTALL_DIR="${1:-$HOME/basalt}"
+SCRIPT_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+source "$SCRIPT_DIR/python-env.sh"
+INSTALL_DIR=$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd -P)
+if [[ -n ${1:-} && $1 != --check ]]; then INSTALL_DIR=$1; fi
 PORT=${PORT:-}
 API_KEY=${API_KEY:-}
 export PIP_NO_INPUT=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONNOUSERSITE=1
@@ -15,9 +18,7 @@ echo "=========================================================="
 echo "   BASALT + QWEN4-35B-A3B ONE-CLICK INSTALLER (UBUNTU)    "
 echo "=========================================================="
 
-if [[ ${1:-} == --check ]]; then
-    INSTALL_DIR="$HOME"
-else
+if [[ ${1:-} != --check ]]; then
     if [[ "$INSTALL_DIR" == -* ]]; then echo "Dung: bash install.sh [--check | THU_MUC]" >&2; exit 1; fi
     mkdir -p -- "$INSTALL_DIR"
     INSTALL_DIR=$(cd -- "$INSTALL_DIR" && pwd -P)
@@ -79,13 +80,11 @@ fi
 
 echo "  - Cau hinh chon : Max Context=${MAX_CONTEXT} | --ple-io ${PLE_IO}"
 
-if [[ ${1:-} != --check && -f "$INSTALL_DIR/.basalt-compute" && $(<"$INSTALL_DIR/.basalt-compute") != "$COMPUTE_CAP" ]]; then
+if [[ -f "$INSTALL_DIR/.basalt-compute" && $(<"$INSTALL_DIR/.basalt-compute") != "$COMPUTE_CAP" ]]; then
     echo "Ban Basalt hien tai danh cho GPU khac. Hay chon thu muc moi." >&2
     exit 1
 fi
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/python-env.sh"
 echo "[2/6] Kiem tra Python 3.12+ va venv..."
 VENV_DIR="$INSTALL_DIR/.venv"
 venv_ready() {

@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# Source scripts live in ubuntu/; installed scripts live next to the runtime.
+basalt_default_root() {
+    local here=$1
+    if [[ -f "$here/install_basalt_ubuntu.sh" && -f "$here/../install.sh" && ! -x "$here/bin/basalt" ]]; then
+        (CDPATH='' cd -- "$here/.." && pwd -P)
+    else
+        printf '%s\n' "$here"
+    fi
+}
+
 # Shared by installer, server and CLI. Keep venv symlinks intact.
 select_python() {
     local minimum=$1 check=$2 candidate

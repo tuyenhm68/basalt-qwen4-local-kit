@@ -5,11 +5,10 @@ if [ -z "${BASH_VERSION:-}" ]; then
 fi
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+here=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+source "$here/python-env.sh"
+ROOT=$(basalt_default_root "$here")
 CONFIG="$ROOT/.basalt-config"
-if [[ ! -f "$CONFIG" && ! -x "$ROOT/bin/basalt" ]]; then
-    CONFIG="$HOME/basalt/.basalt-config"
-fi
 export ASK_KEY="${ASK_KEY:-}"
 MY_API_KEY="${MY_API_KEY:-}"
 if [[ -f "$CONFIG" ]]; then
@@ -32,7 +31,6 @@ export ASK_REASONING="$REASONING"
 export ASK_URL="${ASK_URL:-http://localhost:${PORT:-8080}/v1/chat/completions}"
 export LOCAL_BASALT_KEY="${MY_API_KEY:-CHANGE-ME-BEFORE-LAN-USE}"
 
-source "$ROOT/python-env.sh"
 runtime_python "$ROOT" 8
 "$PY_BIN" -X utf8 - <<'PYEOF'
 import json

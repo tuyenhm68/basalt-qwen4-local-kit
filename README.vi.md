@@ -97,23 +97,25 @@ bash install.sh
 
 Script tự cài các gói hệ thống còn thiếu bằng APT. Ubuntu có thể yêu cầu mật khẩu `sudo`. Không cần cài riêng Python, pip hoặc CUDA Toolkit. Script tạo môi trường `.venv` với Python 3.12 trở lên, kiểm tra Basalt và thư viện CUDA rồi tải model phù hợp. Nếu mất kết nối, chạy lại cùng lệnh để tải tiếp.
 
-Mặc định cài vào `~/basalt`. Khóa API ngẫu nhiên được lưu trong `~/basalt/.basalt-config` với quyền `600`. Khi cài lại, script giữ khóa và cấu hình hiện có, thay khóa mẫu nếu còn. Dùng `API_KEY` hoặc `PORT` để ghi đè. Không chia sẻ tệp cấu hình.
+Basalt được cài ngay trong thư mục chứa `install.sh`. Hãy giải nén repo vào ổ đĩa còn đủ chỗ và giữ lại thư mục này sau khi cài. Khóa API ngẫu nhiên được lưu trong `./.basalt-config` với quyền `600`. Khi cài lại, script giữ khóa và cấu hình hiện có, thay khóa mẫu nếu còn. Dùng `API_KEY` hoặc `PORT` để ghi đè. Không chia sẻ tệp cấu hình.
 
 - Chỉ kiểm tra máy: `bash install.sh --check`.
-- Cài vào thư mục khác: `bash install.sh "/mnt/ssd/Basalt"`. Dùng đường dẫn đó thay cho `~/basalt` trong các lệnh tiếp theo.
-- Dùng model có sẵn: `SKIP_MODEL_DOWNLOAD=1 bash install.sh` rồi đặt tệp `.basalt` vào `~/basalt/models/`.
+- Cài vào thư mục khác: `bash install.sh "/mnt/ssd/Basalt"`. Chạy các script trong thư mục đã chọn.
+- Dùng model có sẵn: `SKIP_MODEL_DOWNLOAD=1 bash install.sh` rồi đặt tệp `.basalt` vào `./models/`.
+
+Nếu đã cài ở `~/basalt`, chạy `bash install.sh ~/basalt` để tiếp tục dùng thư mục đó. Lệnh cài mặc định không di chuyển dữ liệu cũ.
 
 ### 2. Khởi động và thử chat
 
 ```bash
-bash ~/basalt/start_qwen4.sh
+bash ./start_qwen4.sh
 ```
 
 Mở terminal thứ hai để gửi câu hỏi.
 
 ```bash
-bash ~/basalt/ask.sh "Xin chao"
-bash ~/basalt/ask.sh --notk "Giai thich MoE trong mot cau"
+bash ./ask.sh "Xin chao"
+bash ./ask.sh --notk "Giai thich MoE trong mot cau"
 ```
 
 ## Tải tiếp model
@@ -125,7 +127,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt
 ```
 
 ```bash
-bash ubuntu/download_model.sh ~/basalt
+bash ./download_model.sh
 ```
 
 <a id="update"></a>
@@ -133,7 +135,7 @@ bash ubuntu/download_model.sh ~/basalt
 
 Mỗi lần khởi động, launcher Windows và Ubuntu kiểm tra bản x64 ổn định mới nhất trên GitHub Releases theo GPU đầu tiên trong `nvidia-smi`. Yêu cầu tới GitHub có thời gian chờ 5 giây. Nếu có bản mới, nhập **Y** hoặc **Yes** để tải, xác minh và cài trước khi mở server. Nhấn **Enter** hoặc **N** để giữ bản hiện tại. Nếu mất mạng hoặc chạy không có terminal tương tác, server vẫn khởi động và bỏ qua cập nhật. Nếu đã đồng ý cập nhật nhưng gặp lỗi, hãy xem thông báo trước khi khởi động lại.
 
-Để bỏ qua kiểm tra lúc khởi động, đặt `$env:BASALT_CHECK_UPDATES = "0"` trong PowerShell trước khi chạy file BAT hoặc chạy `BASALT_CHECK_UPDATES=0 bash ~/basalt/start_qwen4.sh`. Bạn vẫn có thể cập nhật thủ công.
+Để bỏ qua kiểm tra lúc khởi động, đặt `$env:BASALT_CHECK_UPDATES = "0"` trong PowerShell trước khi chạy file BAT hoặc chạy `BASALT_CHECK_UPDATES=0 bash ./start_qwen4.sh`. Bạn vẫn có thể cập nhật thủ công.
 
 Máy đã cài cần launcher mới và `basalt_update.py`. Với Ubuntu cài ở vị trí mặc định, chạy `bash ubuntu/start_qwen4.sh` từ repo đã cập nhật. Với Windows, sao lưu launcher và chạy lại bộ cài với đường dẫn, API key và cổng cũ rồi dùng `Start-Qwen4.bat` vừa tạo. Launcher tùy chỉnh và lệnh gọi trực tiếp engine không tự có tính năng này.
 
@@ -144,7 +146,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-
 ```
 
 ```bash
-bash ubuntu/update_basalt_ubuntu.sh ~/basalt --check-only
+bash ./update_basalt_ubuntu.sh --check-only
 ```
 
 **2. Cập nhật.** Dừng Basalt bằng Ctrl+C trong terminal chạy server. Chạy một trong hai lệnh sau, rồi mở lại bằng launcher thường dùng và gửi câu hỏi thử. Không khởi động server khi công cụ đang thay file.
@@ -154,7 +156,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-
 ```
 
 ```bash
-bash ubuntu/update_basalt_ubuntu.sh ~/basalt
+bash ./update_basalt_ubuntu.sh
 ```
 
 **3. Quay lại bản trước nếu cần.** Dừng Basalt trước. Các lệnh sau khôi phục bản cài đã sao lưu gần nhất mà không cần kết nối GitHub. Cũng dùng cách này nếu quá trình thay file bị ngắt giữa chừng.
@@ -164,7 +166,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-
 ```
 
 ```bash
-bash ubuntu/update_basalt_ubuntu.sh ~/basalt --rollback
+bash ./update_basalt_ubuntu.sh --rollback
 ```
 
 ### Phạm vi cập nhật
@@ -188,7 +190,7 @@ Mở [Basalt UI](http://localhost:8080/), nhập giá trị khóa rồi bấm **
 | Anthropic Messages | `POST /v1/messages` |
 
 - **Windows** — `ask.bat` đọc khóa và cổng từ `Start-Qwen4.bat` hoặc `run_qwen.bat` cùng thư mục.
-- **Ubuntu** — `ask.sh` và server dùng chung `~/basalt/.basalt-config`. Khởi động lại server sau khi sửa `MY_API_KEY` hoặc `PORT`.
+- **Ubuntu** — `ask.sh` và server dùng chung `./.basalt-config`. Khởi động lại server sau khi sửa `MY_API_KEY` hoặc `PORT`.
 - **LAN** — Thay `localhost` bằng IP của server. Khi dùng `ask` từ máy khác, đặt `ASK_URL` thành URL đầy đủ của Chat Completions và đặt `ASK_KEY` trong cùng terminal. Dùng mạng riêng đáng tin cậy vì HTTP không mã hóa khóa hoặc hội thoại.
 
 Ví dụ cho Claude Code trong Bash khi đã đặt `ASK_KEY`. Thay `SERVER_IP` bằng địa chỉ thật.
@@ -218,7 +220,7 @@ Các mức trên là số token khởi điểm cho một GPU. Máy dưới 8 GB 
 |---|---|
 | `401`, `403` | Đối chiếu khóa của client với `MY_API_KEY` trên đúng server. Kiểm tra xem `ASK_KEY` có đang ghi đè khóa không. |
 | Không thấy model | Kiểm tra thư mục `models`. Nếu chỉ có file `.part`, chạy lệnh tải tiếp. |
-| Hết VRAM | Giảm `MAX_CONTEXT` trong launcher Windows hoặc chạy `MAX_CONTEXT=16384 bash ~/basalt/start_qwen4.sh`. Trên RTX 30, chọn pack tương thích Ampere. |
+| Hết VRAM | Giảm `MAX_CONTEXT` trong launcher Windows hoặc chạy `MAX_CONTEXT=16384 bash ./start_qwen4.sh`. Trên RTX 30, chọn pack tương thích Ampere. |
 | `k8v4` báo lỗi streaming | Bỏ `--kv-resident` khỏi launcher cũ. |
 | Thiếu DLL CUDA hoặc module Python | Kiểm tra driver, phiên bản Python và môi trường đã cài. Chạy lại bộ cài với khóa cũ để bổ sung phụ thuộc. |
 | `Bad substitution` | Chạy script bằng Bash. |

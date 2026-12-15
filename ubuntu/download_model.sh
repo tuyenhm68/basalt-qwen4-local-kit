@@ -44,7 +44,13 @@ download_model() (
 )
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
-    dir="${1:-$HOME/basalt}/models"
+    here=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+    if [[ -n ${1:-} ]]; then
+        dir="$1/models"
+    else
+        source "$here/python-env.sh"
+        dir="$(basalt_default_root "$here")/models"
+    fi
     cap=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader,nounits | sed -n '1p')
     case "$cap" in
         12.0)

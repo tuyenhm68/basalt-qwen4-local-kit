@@ -5,13 +5,10 @@ if [ -z "${BASH_VERSION:-}" ]; then
 fi
 set -euo pipefail
 
-BASALT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [ ! -x "$BASALT_ROOT/bin/basalt" ] && [ -x "$HOME/basalt/bin/basalt" ]; then
-    BASALT_ROOT="$HOME/basalt"
-fi
-
+script_dir=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+source "$script_dir/python-env.sh"
+BASALT_ROOT=$(basalt_default_root "$script_dir")
 if [[ -f "$BASALT_ROOT/.basalt-config" ]]; then source "$BASALT_ROOT/.basalt-config"; fi
-source "$(dirname "${BASH_SOURCE[0]}")/python-env.sh"
 runtime_python "$BASALT_ROOT" 12
 export PATH="${PY_BIN%/*}:$PATH"
 cuda_library_path
@@ -22,12 +19,7 @@ PORT="${PORT:-8080}"
 MAX_CONTEXT="${MAX_CONTEXT:-32768}"
 PLE_IO="${PLE_IO:-ram}"
 
-# Use the updater next to the launcher, or the shared core in a checkout.
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-core="$script_dir/basalt_update.py"
-if [[ ! -f "$core" && -f "$script_dir/update_basalt_ubuntu.sh" ]]; then
-    core="$script_dir/../basalt_update.py"
-fi
+core="$BASALT_ROOT/basalt_update.py"
 if [[ -f "$core" ]]; then
     "$PY_BIN" -B "$core" --install-dir "$BASALT_ROOT" --startup
 fi

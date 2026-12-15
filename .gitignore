@@ -27,7 +27,7 @@ models/.download.lock
 .basalt-release.json
 .basalt-compute
 
-# Windows runtime and generated launchers in the repository root
+# Installed runtime and generated launchers in the repository root
 /Start-Qwen4.bat
 /run_qwen.bat
 /*.bat.*bak
@@ -46,3 +46,11 @@ models/.download.lock
 /uv.lock
 /LICENSE
 /THIRD_PARTY_LICENSES
+
+# Ubuntu launchers copied next to install.sh
+/ask.sh
+/start_qwen4.sh
+/download_model.sh
+/python-env.sh
+/update_basalt_ubuntu.sh
+/docs/
