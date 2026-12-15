@@ -109,7 +109,11 @@ bash ubuntu/download_model.sh ~/basalt
 <a id="update"></a>
 ## Auto Update
 
-Run the updater when you want to check GitHub Releases. It selects the latest stable x64 build for the first GPU reported by `nvidia-smi`. It does not schedule background jobs, update this Git checkout, or download a model.
+On every start, the Windows and Ubuntu launchers check GitHub Releases for the latest stable x64 build matching the first GPU in `nvidia-smi`. The GitHub request times out after five seconds. If a newer version is available, type **Y** or **Yes** to download, verify and install it before the server starts. **Enter** or **N** keeps the installed version. Offline and noninteractive starts continue without updating. If an approved update fails, review the error before restarting.
+
+To skip the startup check, set `$env:BASALT_CHECK_UPDATES = "0"` in PowerShell before starting the batch file or run `BASALT_CHECK_UPDATES=0 bash ~/basalt/start_qwen4.sh`. This does not disable manual updates.
+
+Existing installations need the updated launcher and `basalt_update.py`. On Ubuntu, run `bash ubuntu/start_qwen4.sh` from the updated checkout for the default installation. On Windows, back up your launcher and rerun the installer with your existing installation directory, API key and port, then use the generated `Start-Qwen4.bat`. Custom launchers and direct engine invocations do not automatically gain this feature.
 
 **1. Check while the server is running.** Run the command for your OS from the repository root. Existing installations work without reinstalling Basalt.
 

@@ -109,7 +109,11 @@ bash ubuntu/download_model.sh ~/basalt
 <a id="update"></a>
 ## Auto Update
 
-Chạy trình cập nhật khi muốn kiểm tra GitHub Releases. Công cụ chọn bản x64 ổn định mới nhất cho GPU đầu tiên trong `nvidia-smi`. Công cụ không đặt lịch chạy nền, không cập nhật repo Git và không tải model.
+Mỗi lần khởi động, launcher Windows và Ubuntu kiểm tra bản x64 ổn định mới nhất trên GitHub Releases theo GPU đầu tiên trong `nvidia-smi`. Yêu cầu tới GitHub có thời gian chờ 5 giây. Nếu có bản mới, nhập **Y** hoặc **Yes** để tải, xác minh và cài trước khi mở server. Nhấn **Enter** hoặc **N** để giữ bản hiện tại. Nếu mất mạng hoặc chạy không có terminal tương tác, server vẫn khởi động và bỏ qua cập nhật. Nếu đã đồng ý cập nhật nhưng gặp lỗi, hãy xem thông báo trước khi khởi động lại.
+
+Để bỏ qua kiểm tra lúc khởi động, đặt `$env:BASALT_CHECK_UPDATES = "0"` trong PowerShell trước khi chạy file BAT hoặc chạy `BASALT_CHECK_UPDATES=0 bash ~/basalt/start_qwen4.sh`. Bạn vẫn có thể cập nhật thủ công.
+
+Máy đã cài cần launcher mới và `basalt_update.py`. Với Ubuntu cài ở vị trí mặc định, chạy `bash ubuntu/start_qwen4.sh` từ repo đã cập nhật. Với Windows, sao lưu launcher và chạy lại bộ cài với đường dẫn, API key và cổng cũ rồi dùng `Start-Qwen4.bat` vừa tạo. Launcher tùy chỉnh và lệnh gọi trực tiếp engine không tự có tính năng này.
 
 **1. Kiểm tra khi server vẫn đang chạy.** Từ thư mục gốc repo, chạy lệnh theo hệ điều hành. Máy đã cài Basalt không cần cài lại.
 

@@ -249,6 +249,16 @@ set "PORT=$Port"
 set "MAX_CONTEXT=$MaxContext"
 set "PLE_IO=$PleIoMode"
 
+cd /d "%BASALT_ROOT%" || exit /b 1
+set "UPDATE_CORE=%BASALT_ROOT%\basalt_update.py"
+if exist "%UPDATE_CORE%" (
+    "$Python" -B "%UPDATE_CORE%" --install-dir "%BASALT_ROOT%" --startup
+    if errorlevel 1 (
+        echo [LOI] Cap nhat that bai. Kiem tra thong bao truoc khi khoi dong lai.
+        pause
+        exit /b 1
+    )
+)
 cd /d "%BASALT_ROOT%\bin"
 
 set "MODEL_FILE="

@@ -50,6 +50,54 @@ class UpdateTests(unittest.TestCase):
             self.assertEqual((self.root / name).read_bytes(), data)
         self.assertFalse((self.root / u.META).exists())
 
+    def test_startup_yes(self):
+        with patch.object(sys.stdin, 'isatty', return_value=True), \
+             patch.object(sys.stdout, 'isatty', return_value=True), \
+             patch('builtins.input', return_value=' Y ') as prompt:
+            u.update(self.root, startup=True)
+        prompt.assert_called_once()
+        self.assertEqual(self.binary.read_bytes(), b'new')
+        self.fetch.assert_called_once()
+
+    def test_startup_decline_or_enter(self):
+        with patch.object(sys.stdin, 'isatty', return_value=True), \
+             patch.object(sys.stdout, 'isatty', return_value=True), \
+             patch('builtins.input', side_effect=['n', '', 'other', EOFError]) as prompt:
+            for _ in range(4):
+                u.update(self.root, startup=True)
+        self.assertEqual(prompt.call_count, 4)
+        self.fetch.assert_not_called()
+        self.original()
+
+    def test_startup_noninteractive(self):
+        with patch.object(sys.stdin, 'isatty', return_value=False), patch('builtins.input') as prompt:
+            u.update(self.root, startup=True)
+        prompt.assert_not_called()
+        self.fetch.assert_not_called()
+        self.original()
+
+    def test_startup_equal_and_older(self):
+        with patch.object(u, 'confirm_update') as prompt:
+            for tag in ('v0.7.3', 'v0.7.2'):
+                self.latest.return_value = (tag, 'url', self.sha)
+                u.update(self.root, startup=True)
+        prompt.assert_not_called()
+        self.fetch.assert_not_called()
+
+    def test_startup_offline(self):
+        self.latest.side_effect = OSError('offline')
+        with patch.object(u, 'confirm_update') as prompt:
+            u.update(self.root, startup=True)
+        prompt.assert_not_called()
+        self.fetch.assert_not_called()
+        self.original()
+
+    def test_startup_opt_out(self):
+        with patch.dict(u.os.environ, {'BASALT_CHECK_UPDATES': '0'}):
+            u.update(self.root, startup=True)
+        self.latest.assert_not_called()
+        self.original()
+
     def test_update_repeat_offline_rollback(self):
         u.update(self.root, preview=True)
         self.fetch.assert_not_called()

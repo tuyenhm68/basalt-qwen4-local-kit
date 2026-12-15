@@ -71,17 +71,20 @@ def version(tag):
     return tuple(map(int, match.groups('0')))
 
 
-def curl(url, output=None):
-    args = ['curl.exe' if WINDOWS else 'curl', '-q', '-fsSL', '--proto', '=https',
-            '--connect-timeout', '10', '--retry', '2', '--max-time', '600' if output else '25']
+def curl(url, output=None, *, startup=False):
+    args = ['curl.exe' if WINDOWS else 'curl', '-q', '-fsSL', '--proto', '=https']
+    if startup:
+        args.extend(['--connect-timeout', '3', '--max-time', '5'])
+    else:
+        args.extend(['--connect-timeout', '10', '--retry', '2', '--max-time', '600' if output else '25'])
     if output:
         subprocess.run([*args, '-o', str(output), url], check=True)
     else:
         return json.loads(subprocess.check_output([*args, url]))
 
 
-def latest(repo):
-    release = curl('https://api.github.com/repos/' + repo + '/releases/latest')
+def latest(repo, *, startup=False):
+    release = curl('https://api.github.com/repos/' + repo + '/releases/latest', startup=startup)
     tag = release['tag_name']
     version(tag)
     name = f'basalt-{tag}-{SUFFIX}'
@@ -251,7 +254,32 @@ def activate(root, stage, store, tag):
     print(f'Updated to {tag}. Backup: {backup}')
 
 
-def update(root, preview=False, rollback=False):
+def probe_release(root, startup):
+    require(platform.machine().lower() in ('amd64', 'x86_64'), 'Only x64 is supported')
+    cap = run(['nvidia-smi', '--query-gpu=compute_cap', '--format=csv,noheader,nounits']).splitlines()[0].strip()
+    require(cap in REPOS, f'Unsupported compute capability {cap}')
+    marker = root / '.basalt-compute'
+    if marker.exists():
+        require(marker.read_text('utf-8-sig').strip() == cap, 'GPU mismatch')
+    repo = REPOS[cap]
+    before = digest(root / EXE)
+    current, cached = installed(root, repo, before)
+    tag, url, sha = latest(repo, startup=startup)
+    return repo, before, current, cached, tag, url, sha
+
+
+def confirm_update(tag):
+    if not (sys.stdin and sys.stdin.isatty() and sys.stdout and sys.stdout.isatty()):
+        print('No interactive terminal. Skipping update.')
+        return False
+    try:
+        answer = input(f'Update Basalt to {tag} now? [y/N] ')
+    except (EOFError, OSError):
+        return False
+    return answer.strip().lower() in ('y', 'yes')
+
+
+def update(root, preview=False, rollback=False, startup=False):
     store = root / '.basalt-updates'
     require(root.is_dir() and not store.is_symlink(), 'Invalid installation path')
     if rollback:
@@ -264,16 +292,15 @@ def update(root, preview=False, rollback=False):
     if previous.exists() and json.loads(previous.read_bytes())['pending']:
         raise RuntimeError('Interrupted update. Stop Basalt and run rollback first.')
     require((root / EXE).is_file() and (root / 'serve/server.py').is_file(), 'Install Basalt first')
-    require(platform.machine().lower() in ('amd64', 'x86_64'), 'Only x64 is supported')
-    cap = run(['nvidia-smi', '--query-gpu=compute_cap', '--format=csv,noheader,nounits']).splitlines()[0].strip()
-    require(cap in REPOS, f'Unsupported compute capability {cap}')
-    marker = root / '.basalt-compute'
-    if marker.exists():
-        require(marker.read_text('utf-8-sig').strip() == cap, 'GPU mismatch')
-    repo = REPOS[cap]
-    before = digest(root / EXE)
-    current, cached = installed(root, repo, before)
-    tag, url, sha = latest(repo)
+    if startup and os.getenv('BASALT_CHECK_UPDATES') == '0':
+        return
+    try:
+        repo, before, current, cached, tag, url, sha = probe_release(root, startup)
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, IndexError, subprocess.SubprocessError) as exc:
+        if not startup:
+            raise
+        print(f'Update check unavailable ({exc}). Starting installed Basalt.', file=sys.stderr)
+        return
     print(f'{repo}: installed {current}, latest {tag}')
     if version(current) > version(tag):
         print('Installed version is newer. No downgrade.')
@@ -281,7 +308,15 @@ def update(root, preview=False, rollback=False):
     if cached == sha and (root / 'serve/server.py').stat().st_size:
         print('Already up to date. No download needed.')
         return
-    print('Update available.' if cached else 'Untracked installation. Archive comparison required.')
+    if startup:
+        if version(current) == version(tag):
+            print('No newer version. Use the manual updater to compare archives.')
+            return
+        if not confirm_update(tag):
+            print('Starting installed Basalt.')
+            return
+    else:
+        print('Update available.' if cached else 'Untracked installation. Archive comparison required.')
     if preview:
         return
     ensure_stopped(root)
@@ -309,8 +344,9 @@ if __name__ == '__main__':
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--check-only', action='store_true')
     group.add_argument('--rollback', action='store_true')
+    group.add_argument('--startup', action='store_true', help='Check briefly and ask before downloading')
     args = parser.parse_args()
     try:
-        update(args.install_dir.resolve(), args.check_only, args.rollback)
+        update(args.install_dir.resolve(), args.check_only, args.rollback, args.startup)
     except Exception as error:
         sys.exit(f'Basalt update failed: {error}')

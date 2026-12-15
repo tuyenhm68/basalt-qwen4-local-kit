@@ -23,6 +23,16 @@ PORT="${PORT:-8080}"
 MAX_CONTEXT="${MAX_CONTEXT:-32768}"
 PLE_IO="${PLE_IO:-ram}"
 
+# Use the updater next to the launcher, or the shared core in a checkout.
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+core="$script_dir/basalt_update.py"
+if [[ ! -f "$core" && -f "$script_dir/update_basalt_ubuntu.sh" ]]; then
+    core="$script_dir/../basalt_update.py"
+fi
+if [[ -f "$core" ]]; then
+    "$PY_BIN" -B "$core" --install-dir "$BASALT_ROOT" --startup
+fi
+
 MODEL_FILE=$(find "$BASALT_ROOT/models" -maxdepth 2 -type f -size +0c -name "*.basalt" -print -quit)
 if [ -z "$MODEL_FILE" ]; then
     echo "[LOI] Khong tim thay file .basalt nao trong $BASALT_ROOT/models!"
