@@ -118,6 +118,8 @@ Test nhanh từ một cửa sổ terminal khác:
 
 Khi bật `--host 0.0.0.0`, Basalt bắt buộc sử dụng `--api-key` để bảo vệ kết nối mạng nội bộ. Mặc định trong `Start-Qwen4.bat` và `start_qwen4.sh` đã cấu hình sẵn `MY_API_KEY=CHANGE-ME-BEFORE-LAN-USE` (hãy đổi thành key riêng của bạn).
 
+Khi gọi máy cục bộ, `ask.bat` đọc khóa và cổng từ `Start-Qwen4.bat` hoặc `run_qwen.bat` cùng thư mục. Trên Ubuntu, sửa `MY_API_KEY` trong `~/basalt/.basalt-config` rồi khởi động lại server. Nếu chỉ đặt khóa trong terminal chạy server, hãy đặt `ASK_KEY` trong terminal chạy client. Khi dùng `ASK_URL` trỏ sang máy khác, hãy đặt `ASK_KEY` cho máy đó.
+
 ### Mở cổng 8080 trên Windows Firewall (chạy 1 lần với quyền Admin)
 ```powershell
 New-NetFirewallRule -DisplayName "Basalt LLM Server (8080)" `

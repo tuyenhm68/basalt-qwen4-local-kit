@@ -2,7 +2,13 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [[ -f "$ROOT/.basalt-config" ]]; then source "$ROOT/.basalt-config"; fi
+CONFIG="$ROOT/.basalt-config"
+if [[ ! -f "$CONFIG" && ! -x "$ROOT/bin/basalt" ]]; then
+    CONFIG="$HOME/basalt/.basalt-config"
+fi
+export ASK_KEY="${ASK_KEY:-}"
+MY_API_KEY="${MY_API_KEY:-}"
+if [[ -f "$CONFIG" ]]; then source "$CONFIG"; fi
 REASONING=""
 if [[ ${1:-} == --notk ]]; then
     REASONING=off
@@ -17,19 +23,25 @@ PROMPT_TEXT="$*"
 export ASK_PROMPT="$PROMPT_TEXT"
 export ASK_REASONING="$REASONING"
 export ASK_URL="${ASK_URL:-http://localhost:${PORT:-8080}/v1/chat/completions}"
-export ASK_KEY="${ASK_KEY:-${MY_API_KEY:-CHANGE-ME-BEFORE-LAN-USE}}"
+export LOCAL_BASALT_KEY="${MY_API_KEY:-CHANGE-ME-BEFORE-LAN-USE}"
 
 source "$ROOT/python-env.sh"
 runtime_python "$ROOT" 8
-"$PY_BIN" - <<'PYEOF'
+"$PY_BIN" -X utf8 - <<'PYEOF'
 import json
 import os
 import sys
 import time
 import urllib.request
+import urllib.parse
+import urllib.error
 
 url = os.environ["ASK_URL"]
 api_key = os.environ["ASK_KEY"]
+if not api_key and urllib.parse.urlsplit(url).hostname in ("localhost", "127.0.0.1", "::1"):
+    api_key = os.environ["LOCAL_BASALT_KEY"]
+if not api_key:
+    sys.exit("Hãy đặt ASK_KEY cho server từ xa.")
 prompt = os.environ["ASK_PROMPT"]
 reasoning = os.environ["ASK_REASONING"]
 
@@ -47,7 +59,9 @@ headers = {"Content-Type": "application/json; charset=utf-8"}
 if api_key:
     headers["Authorization"] = f"Bearer {api_key}"
 
-req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+req = urllib.request.Request(url, data=data, method="POST")
+for name, value in headers.items():
+    req.add_unredirected_header(name, value)
 t0 = time.perf_counter()
 ttft = None
 count = 0
@@ -91,6 +105,10 @@ try:
                     usage_tok = obj["usage"]["completion_tokens"]
             except Exception:
                 pass
+except urllib.error.HTTPError as e:
+    if e.code in (401, 403):
+        sys.exit(f"HTTP {e.code}: Kiểm tra ASK_KEY và API key của server.")
+    sys.exit(f"Lỗi HTTP {e.code}: {e.reason}")
 except Exception as e:
     print(f"\033[91m[Lỗi kết nối] {e}\033[0m", file=sys.stderr)
     sys.exit(1)

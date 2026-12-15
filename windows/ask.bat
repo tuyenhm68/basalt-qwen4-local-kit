@@ -1,7 +1,8 @@
 <# :
 @echo off
 chcp 65001 >nul
-setlocal
+setlocal DisableDelayedExpansion
+set "ASK_ROOT=%~dp0"
 if "%~1"=="" (
     echo Cach dung:
     echo   .\ask.bat "Noi dung cau hoi cua ban"
@@ -10,15 +11,33 @@ if "%~1"=="" (
 )
 set "ASK_ARGS=%*"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Invoke-Expression ([System.IO.File]::ReadAllText('%~f0', [System.Text.Encoding]::UTF8))"
-endlocal
-exit /b
+endlocal & exit /b %errorlevel%
 #>
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-# Khớp với MY_API_KEY trong Start-Qwen4.bat (hoặc ghi đè qua biến môi trường ASK_KEY / ASK_URL)
-$ApiKey = if ($env:ASK_KEY) { $env:ASK_KEY } else { "CHANGE-ME-BEFORE-LAN-USE" }
-$Url    = if ($env:ASK_URL) { $env:ASK_URL } else { "http://localhost:8080/v1/chat/completions" }
+# Read literal launcher settings without executing the batch file.
+$Settings = @{}
+foreach ($Name in 'Start-Qwen4.bat', 'run_qwen.bat') {
+    $Launcher = Join-Path $env:ASK_ROOT $Name
+    if (Test-Path -LiteralPath $Launcher) {
+        foreach ($Line in [IO.File]::ReadAllLines($Launcher)) {
+            if ($Line -match '^\s*set\s+"(MY_API_KEY|PORT)=(.*)"\s*$') {
+                $Settings[$Matches[1]] = $Matches[2]
+            }
+        }
+        break
+    }
+}
+$Port = if ($Settings.PORT) { $Settings.PORT } else { '8080' }
+$Url = if ($env:ASK_URL) { $env:ASK_URL } else { "http://localhost:$Port/v1/chat/completions" }
+$ApiKey = if ($env:ASK_KEY) { $env:ASK_KEY } elseif (([uri]$Url).IsLoopback) {
+    if ($env:MY_API_KEY) { $env:MY_API_KEY } else { $Settings.MY_API_KEY }
+}
+if (-not $ApiKey) {
+    Write-Error 'Thieu API key. Hay dat ASK_KEY cho server nay.'
+    exit 1
+}
 
 $Raw = $env:ASK_ARGS.Trim()
 $Reasoning = ""
@@ -43,7 +62,9 @@ if ($Reasoning) { $Body["reasoning_effort"] = $Reasoning }
 $Json = $Body | ConvertTo-Json -Depth 10 -Compress
 
 Add-Type -AssemblyName System.Net.Http
-$Client = New-Object System.Net.Http.HttpClient
+$Handler = New-Object System.Net.Http.HttpClientHandler
+$Handler.AllowAutoRedirect = $false
+$Client = New-Object System.Net.Http.HttpClient($Handler)
 $Client.Timeout = [TimeSpan]::FromMinutes(30)
 
 $Req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, $Url)
@@ -56,6 +77,10 @@ $Sw = [System.Diagnostics.Stopwatch]::StartNew()
 try {
     $Res = $Client.SendAsync($Req, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
     if (-not $Res.IsSuccessStatusCode) {
+        if ([int]$Res.StatusCode -in 401,403) {
+            Write-Host "HTTP $([int]$Res.StatusCode): Kiem tra ASK_KEY va API key cua server." -ForegroundColor Red
+            exit 1
+        }
         $Err = $Res.Content.ReadAsStringAsync().GetAwaiter().GetResult()
         Write-Host "[Loi HTTP $($Res.StatusCode)] $Err" -ForegroundColor Red
         exit 1
