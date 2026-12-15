@@ -4,7 +4,7 @@
 
 Run Qwen4-35B-A3B locally on an NVIDIA GPU. The installer picks the Basalt build and model for the first GPU listed by `nvidia-smi`, then configures the launcher for its VRAM. Use the web dashboard, chat from a terminal, or connect an API client.
 
-[Windows](#windows) · [Ubuntu](#ubuntu) · [API](#api) · [Strata](#strata) · [Troubleshooting](#troubleshooting)
+[Windows](#windows) · [Ubuntu](#ubuntu) · [API](#api) · [Troubleshooting](#troubleshooting)
 
 ## Before you install
 
@@ -52,7 +52,6 @@ $key = [guid]::NewGuid().ToString("N")
 | `-SkipModelDownload` | Supply your own `.basalt` file in `E:\basalt\models`. |
 | `-Port 8080` | Set the HTTP port. |
 | `-OpenFirewall` | Open the TCP port on Private and Domain networks. Requires administrator rights. |
-| `-SkipStrataIntegration` | Skip Strata integration and leave existing shortcuts unchanged. |
 
 ### 3. Start the server and test chat
 
@@ -131,31 +130,6 @@ export ANTHROPIC_AUTH_TOKEN="$ASK_KEY"
 claude
 ```
 
-## Strata
-
-The Windows installer looks for Strata Desktop in `%LOCALAPPDATA%\Programs\Strata` and `%ProgramFiles%\Strata`. If found, it backs up the original shortcuts and adds Auto Sync Context to the current user's Desktop and Start Menu. Custom shortcuts are preserved.
-
-1. In Strata, create a custom API connection named `basalt` or `basalt-5050-ubuntu`. Enter the OpenAI base URL and key, then select the exact model ID. The launcher does not create connections.
-2. Quit Strata completely, including the system tray. Reopen **Strata** from the Desktop or Start Menu. Running the EXE directly, using an old pinned shortcut or reopening a running instance skips synchronization.
-3. The launcher queries connections named `basalt` or beginning with `basalt-`, `basalt_`, `basalt.` or `basalt ` in parallel. The default timeout is four seconds per server. It updates `contextMax` from `/v1/models` by exact model ID. Offline servers, rejected keys, unmatched IDs and missing limits leave the previous value intact.
-
-Use trusted endpoints only. The launcher sends the key to the configured endpoint, does not follow redirects and leaves Strata's compaction thresholds unchanged.
-
-If you installed Strata later or an update replaced the shortcuts, rerun the following command. For a custom path, append `-StrataExe "D:\Apps\Strata\strata-desktop.exe"`.
-
-```powershell
-.\windows\Install-StrataLauncher.ps1
-```
-
-Preview changes and read the log from the last launch.
-
-```powershell
-.\windows\Start-Strata.ps1 -CheckOnly
-Get-Content "$env:LOCALAPPDATA\Basalt-Qwen4\StrataLauncher\last-sync.log"
-```
-
-To restore the original shortcuts, run `.\windows\Install-StrataLauncher.ps1 -Restore`.
-
 ## Default context by VRAM
 
 | VRAM | Windows RTX 30/40 | Windows RTX 50 | Ubuntu RTX 30/50 |
@@ -184,4 +158,4 @@ These token counts are starting points for a single GPU. Systems with less than 
 
 ## Tests
 
-The [tests/](tests/) directory covers GPU selection, resumable downloads, checksum verification and Strata integration with simulated data. These tests do not benchmark inference on physical GPUs.
+The [tests/](tests/) directory covers GPU selection, resumable downloads and checksum verification with simulated data. These tests do not benchmark inference on physical GPUs.

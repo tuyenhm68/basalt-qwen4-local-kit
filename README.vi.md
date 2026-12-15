@@ -4,7 +4,7 @@
 
 Bộ cài này chạy Qwen4-35B-A3B trên máy có GPU NVIDIA. Bộ cài chọn bản Basalt và model theo GPU đầu tiên mà `nvidia-smi` liệt kê, sau đó tạo lệnh khởi động theo dung lượng VRAM. Bạn có thể dùng giao diện web, hỏi đáp từ terminal hoặc kết nối ứng dụng qua API.
 
-[Windows](#windows) · [Ubuntu](#ubuntu) · [API](#api) · [Strata](#strata) · [Xử lý sự cố](#troubleshooting)
+[Windows](#windows) · [Ubuntu](#ubuntu) · [API](#api) · [Xử lý sự cố](#troubleshooting)
 
 ## Trước khi cài
 
@@ -52,7 +52,6 @@ $key = [guid]::NewGuid().ToString("N")
 | `-SkipModelDownload` | Dùng model riêng. Đặt file `.basalt` trong `E:\basalt\models`. |
 | `-Port 8080` | Chọn cổng HTTP. |
 | `-OpenFirewall` | Mở cổng TCP trên mạng Private và Domain. Cần quyền quản trị. |
-| `-SkipStrataIntegration` | Bỏ qua bước tích hợp Strata và giữ nguyên các lối tắt. |
 
 ### 3. Khởi động và thử chat
 
@@ -131,31 +130,6 @@ export ANTHROPIC_AUTH_TOKEN="$ASK_KEY"
 claude
 ```
 
-## Strata
-
-Bộ cài Windows tự tìm Strata Desktop trong `%LOCALAPPDATA%\Programs\Strata` và `%ProgramFiles%\Strata`. Nếu tìm thấy, bộ cài sao lưu lối tắt gốc và thêm Auto Sync Context vào Desktop và Start Menu của tài khoản hiện tại. Các lối tắt tùy chỉnh được giữ nguyên.
-
-1. Trong Strata, tạo kết nối API tùy chỉnh tên `basalt` hoặc `basalt-5050-ubuntu`. Nhập OpenAI Base URL, khóa và chọn đúng ID model. Launcher không tự tạo kết nối.
-2. Thoát hẳn Strata, kể cả ở khay hệ thống. Mở lại bằng lối tắt **Strata** trên Desktop hoặc Start Menu. Mở trực tiếp file EXE, dùng lối tắt ghim cũ hoặc chỉ bật lại cửa sổ sẽ bỏ qua đồng bộ.
-3. Launcher truy vấn song song các kết nối tên `basalt` hoặc bắt đầu bằng `basalt-`, `basalt_`, `basalt.` hoặc `basalt `. Thời gian chờ mặc định là 4 giây mỗi server. Launcher lấy giới hạn từ `/v1/models` và cập nhật `contextMax` theo ID model. Kết nối mất mạng, sai khóa, không khớp ID hoặc thiếu giới hạn sẽ giữ giá trị cũ.
-
-Chỉ dùng endpoint đáng tin cậy. Launcher gửi khóa tới endpoint đã cấu hình, không theo chuyển hướng và không sửa ngưỡng compact của Strata.
-
-Nếu cài Strata sau Basalt hoặc bản cập nhật ghi đè lối tắt, chạy lại lệnh dưới. Có thể thêm `-StrataExe "D:\Apps\Strata\strata-desktop.exe"` nếu cài ở nơi khác.
-
-```powershell
-.\windows\Install-StrataLauncher.ps1
-```
-
-Xem trước thay đổi và đọc nhật ký lần mở gần nhất.
-
-```powershell
-.\windows\Start-Strata.ps1 -CheckOnly
-Get-Content "$env:LOCALAPPDATA\Basalt-Qwen4\StrataLauncher\last-sync.log"
-```
-
-Để khôi phục lối tắt ban đầu, chạy `.\windows\Install-StrataLauncher.ps1 -Restore`.
-
 ## Context mặc định theo VRAM
 
 | VRAM | Windows RTX 30/40 | Windows RTX 50 | Ubuntu RTX 30/50 |
@@ -184,4 +158,4 @@ Các mức trên là số token khởi điểm cho một GPU. Máy dưới 8 GB 
 
 ## Kiểm thử
 
-Các bài thử trong [tests/](tests/) kiểm tra lựa chọn GPU, tải tiếp, xác minh model và tích hợp Strata bằng dữ liệu mô phỏng. Chúng không đo tốc độ sinh token trên GPU thật.
+Các bài thử trong [tests/](tests/) kiểm tra lựa chọn GPU, tải tiếp và xác minh model bằng dữ liệu mô phỏng. Chúng không đo tốc độ sinh token trên GPU thật.
