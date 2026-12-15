@@ -58,20 +58,28 @@ venv_ready() {
     select_python 12 'import pip' "$VENV_DIR/bin/python3" "$VENV_DIR/bin/python"
 }
 find_base() {
-    select_python 12 'import ensurepip, venv' python3.12 python3 python
+    system_python 12 'import ensurepip, venv'
 }
-if ! command -v curl >/dev/null || { ! venv_ready && ! find_base; }; then
+packages=()
+if ! command -v curl >/dev/null; then packages+=(curl); fi
+if ! venv_ready && ! find_base; then
+    packages+=(python3 python3-venv)
+fi
+if (( ${#packages[@]} )); then
     elevate=()
     if (( EUID != 0 )); then elevate=(sudo); fi
     "${elevate[@]}" apt-get update
-    "${elevate[@]}" apt-get install -y python3.12 python3.12-venv curl
+    "${elevate[@]}" apt-get install -y "${packages[@]}"
+    hash -r
 fi
 if ! venv_ready; then
-    find_base || { echo "Cần Python 3.12+ kèm venv và ensurepip." >&2; exit 1; }
+    find_base || { echo "Cần Python >= 3.12 có venv và ensurepip. Kiểm tra /usr/bin/python3 --version và gói python3-venv của hệ điều hành." >&2; exit 1; }
+    "$PY_BIN" --version
     "$PY_BIN" -m venv "$VENV_DIR"
     venv_ready || { echo "Không khởi tạo được pip trong $VENV_DIR." >&2; exit 1; }
 fi
 
+echo "Python trong môi trường ảo: $PY_BIN ($("$PY_BIN" --version))"
 echo -e "\n[3/5] Cài đặt thư viện Python & CUDA 13 Runtime Wheels..."
 "$PY_BIN" -m pip install --upgrade pip
 "$PY_BIN" -m pip install 'nvidia-cuda-runtime>=13,<14' 'nvidia-cublas>=13,<14'

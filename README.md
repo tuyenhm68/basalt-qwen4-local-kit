@@ -55,7 +55,7 @@ winget install -e --id Anaconda.Miniconda3 --accept-package-agreements --accept-
 
 ### Trên Ubuntu 24.04 LTS (RTX 5050)
 ```bash
-sudo apt update && sudo apt install -y curl wget unzip git python3.12 python3.12-venv python3-pip
+sudo apt update && sudo apt install -y curl wget unzip git python3 python3-venv
 # Kiểm tra NVIDIA Driver (>= 580 cho CUDA 13 trên Ubuntu)
 nvidia-smi
 ```
@@ -93,6 +93,8 @@ Script sẽ tự động:
 ---
 
 ### B. Trên Ubuntu 24.04 (RTX 5050)
+
+Bộ cài dùng lại `.venv` tương thích hoặc ưu tiên `python3` từ 3.12 trở lên, kể cả 3.14. Nếu thiếu hỗ trợ tạo môi trường ảo, bộ cài dùng gói `python3-venv` của Ubuntu. Giữ file `python-env.sh` cùng thư mục với các script.
 
 ```bash
 cd ubuntu
