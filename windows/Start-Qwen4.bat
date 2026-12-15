@@ -1,5 +1,5 @@
 @echo off
-title Basalt Qwen4 Server (RTX 3090 - 200K Context - LAN)
+title Basalt Qwen4 Server (Windows x64 - LAN)
 set BASALT_PLE_CACHED=1
 
 REM Tự động nhận thư mục gốc (hoặc sửa cứng thành E:\basalt nếu đặt shortcut ở nơi khác)
@@ -10,14 +10,13 @@ if not exist "%BASALT_ROOT%\bin\basalt.exe" (
 )
 
 REM Cấu hình LAN API Key & Context
-REM Lưu ý: Với RTX 3060 (12GB VRAM), hãy hạ MAX_CONTEXT xuống 32768
-REM Với máy chỉ có 32GB RAM hệ thống, hãy đổi PLE_IO thành direct
+REM Conservative defaults. Use the installer for GPU-specific settings.
 set "MY_API_KEY=CHANGE-ME-BEFORE-LAN-USE"
 set "PORT=8080"
-set "MAX_CONTEXT=204800"
-set "PLE_IO=ram"
+set "MAX_CONTEXT=16384"
+set "PLE_IO=direct"
 
-call conda activate basalt
+call conda activate basalt || exit /b 1
 
 if not exist "%BASALT_ROOT%\bin\basalt.exe" (
     echo [LOI] Khong tim thay "%BASALT_ROOT%\bin\basalt.exe"!
@@ -51,9 +50,7 @@ echo.
   --port %PORT% ^
   --api-key "%MY_API_KEY%" ^
   --kv k8v4 ^
-  --kv-resident 20480 ^
   --max-context %MAX_CONTEXT% ^
-  --drafter dflash2 ^
   --ple-io %PLE_IO%
 
 pause

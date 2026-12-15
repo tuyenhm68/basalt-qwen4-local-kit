@@ -1,9 +1,10 @@
-param(
+﻿param(
     [string]$InstallDir = "E:\basalt",
     [string]$CondaEnvName = "basalt",
     [int]$Port = 8080,
     [string]$ApiKey = "CHANGE-ME-BEFORE-LAN-USE",
-    [switch]$OpenFirewall
+    [switch]$OpenFirewall,
+    [switch]$CheckOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -16,18 +17,19 @@ Write-Host "==========================================================" -Foregro
 # 1. Tạo cấu trúc thư mục
 $BinDir   = Join-Path $InstallDir "bin"
 $ModelDir = Join-Path $InstallDir "models"
-New-Item -ItemType Directory -Force -Path $BinDir, $ModelDir | Out-Null
+
 
 # 2. Kiểm tra điều kiện phần cứng (Pre-flight Checks)
 Write-Host "`n[1/5] Kiểm tra phần cứng GPU, RAM và ổ đĩa..." -ForegroundColor Yellow
 
 $NvidiaSmi = Get-Command "nvidia-smi.exe" -ErrorAction SilentlyContinue
 if (-not $NvidiaSmi) {
-    Write-Error "Không tìm thấy nvidia-smi! Vui lòng cài đặt NVIDIA Driver (>= 570.x) trước."
+    Write-Error "Không tìm thấy nvidia-smi! Vui lòng cài đặt NVIDIA Driver (>= 580) trước."
 }
 
-$GpuInfoRaw = & nvidia-smi --query-gpu=name,memory.total,compute_cap --format=csv,noheader,nounits | Select-Object -First 1
+$GpuInfoRaw = & nvidia-smi --query-gpu=name,memory.total,compute_cap,driver_version --format=csv,noheader,nounits | Select-Object -First 1
 $GpuParts   = $GpuInfoRaw -split ","
+if ($GpuParts.Count -ne 4) { throw "Không đọc được GPU từ nvidia-smi." }
 $GpuName    = $GpuParts[0].Trim()
 $VramMB     = [int]($GpuParts[1].Trim())
 $ComputeCap = $GpuParts[2].Trim()
@@ -47,22 +49,43 @@ if ($FreeDiskGB -lt 38) {
     Write-Warning "Ổ đĩa $DriveRoot còn trống dưới 38 GB. Hãy đảm bảo bạn đã tải sẵn file .basalt hoặc dọn thêm chỗ trống!"
 }
 
-# Tự động chọn Profile tối ưu theo VRAM và RAM
-$PleIoMode = if ($TotalRamGB -ge 46) { "ram" } else { "direct" }
-if ($VramMB -ge 22000) {
-    # Profile RTX 3090 (24GB)
-    $MaxContext = 204800
-    $ProfileTag = "RTX 3090 / 24GB+ Profile (200K Context)"
-} elseif ($VramMB -ge 11000) {
-    # Profile RTX 3060 (12GB)
-    $MaxContext = 32768
-    $ProfileTag = "RTX 3060 / 12GB Profile (32K Context, 3-Tier VRAM+RAM)"
-} else {
-    # Profile 8GB VRAM
-    $MaxContext = 16384
-    $ProfileTag = "8GB VRAM Profile (16K Context)"
+if ([int]($GpuParts[3].Trim().Split('.')[0]) -lt 580) { throw "CUDA 13 cần driver NVIDIA R580 trở lên." }
+if (-not [Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
+    throw "Bộ cài này dành cho Windows x64."
 }
-Write-Host "  - Cấu hình chọn : $ProfileTag | --ple-io $PleIoMode" -ForegroundColor Cyan
+switch ($ComputeCap) {
+    '8.6' {
+        $Repo = 'dunkman/Basalt-Ampere'
+        $Tag = 'v0.7.2-ampere.1'
+        $Digest = '7b952d7e88fda81b3a2cc8fd3b6a21adf3052f5d067d8b1f0d11f66cadf914c6'
+        $Pack = 'GGUF-converted .basalt (Q4_K_S / IQ3), không dùng NVFP4 hoặc hc_fp8'
+    }
+    '8.9' {
+        $Repo = 'KurrynDev13/Basalt-Ada'
+        $Tag = 'v0.7.3-ada.5'
+        $Digest = '755ec303807319dba768863d7afa5fb5ff1f69cb89af4b3f0fda5a0156ec43ff'
+        $Pack = 'Qwen4-35B-A3B-NVFP4.basalt'
+    }
+    '12.0' {
+        $Repo = 'jesdga95/basalt'
+        $Tag = 'v0.7.3'
+        $Digest = '7da2e73c36262bec8d7d320eea5ac13eb8257989ff031332bd4975535ab11fbb'
+        $Pack = 'Qwen4-35B-A3B-NVFP4.basalt'
+    }
+    default { throw "Chưa có binary Windows cho compute capability $ComputeCap." }
+}
+$PleIoMode = if ($TotalRamGB -ge 46) { "ram" } else { "direct" }
+$MaxContext = if ($VramMB -ge 22000) { 204800 } elseif ($VramMB -ge 15000) { 65536 } elseif ($VramMB -ge 11000 -or ($ComputeCap -eq '12.0' -and $VramMB -ge 7500)) { 32768 } elseif ($VramMB -ge 7500) { 16384 } else { 8192 }
+if ($VramMB -lt 7500) { Write-Warning "VRAM dưới 8 GB có thể không đủ để nạp model." }
+$ProfileTag = "$GpuName / $MaxContext tokens"
+$ReleaseUrl = "https://github.com/$Repo/releases/download/$Tag/basalt-$Tag-windows-x64.zip"
+$Marker = Join-Path $InstallDir '.basalt-compute'
+if ((Test-Path $Marker) -and (Get-Content $Marker -Raw).Trim() -ne $ComputeCap) {
+    throw "Thư mục chứa bản Basalt cho kiến trúc khác. Chọn -InstallDir mới."
+}
+Write-Host "$Repo $Tag | $ProfileTag | --ple-io $PleIoMode | $Pack"
+if ($CheckOnly) { return }
+New-Item -ItemType Directory -Force -Path $BinDir, $ModelDir | Out-Null
 
 # 3. Kiểm tra Conda & tạo môi trường Python 3.12
 Write-Host "`n[2/5] Thiết lập môi trường Conda Python 3.12 ('$CondaEnvName')..." -ForegroundColor Yellow
@@ -71,55 +94,67 @@ if (-not $CondaCmd) {
     Write-Error "Không tìm thấy lệnh 'conda'. Hãy cài Miniconda3 (winget install -e --id Anaconda.Miniconda3) và chạy 'conda init powershell'."
 }
 
-$EnvList = & conda env list
-if ($EnvList -notmatch "\b$CondaEnvName\b") {
-    & conda create -n $CondaEnvName python=3.12 -y
-} else {
-    Write-Host "  - Môi trường Conda '$CondaEnvName' đã tồn tại." -ForegroundColor Green
+function Invoke-CondaChecked {
+    & conda @args
+    if ($LASTEXITCODE -ne 0) { throw "Conda thất bại ($LASTEXITCODE)." }
 }
-
-# 4. Cài thư viện Python & trích xuất DLL CUDA 13 vào thư mục bin
-Write-Host "`n[3/5] Cài đặt thư viện Python & nạp CUDA 13 Runtime DLLs..." -ForegroundColor Yellow
-& conda run -n $CondaEnvName pip install --upgrade pip
-& conda run -n $CondaEnvName pip install regex tokenizers jinja2 pillow numpy safetensors tiktoken pyyaml requests huggingface_hub nvidia-cuda-runtime-cu13 nvidia-cublas-cu13
-
-# Tìm đường dẫn site-packages của môi trường basalt để copy DLL CUDA 13 sang bin
-$PySite = (& conda run -n $CondaEnvName python -c "import site; print(site.getsitepackages()[-1])").Trim()
-$NvidiaPkgDir = Join-Path $PySite "nvidia"
-if (Test-Path $NvidiaPkgDir) {
-    $CudaDlls = Get-ChildItem -Path $NvidiaPkgDir -Filter "*13*.dll" -Recurse
-    foreach ($Dll in $CudaDlls) {
-        Copy-Item -Path $Dll.FullName -Destination (Join-Path $BinDir $Dll.Name) -Force
-        Write-Host "  - Đã nạp DLL: $($Dll.Name) -> $BinDir" -ForegroundColor Green
-    }
+$EnvList = (Invoke-CondaChecked env list --json | Out-String | ConvertFrom-Json).envs
+if (-not ($EnvList | Where-Object { (Split-Path $_ -Leaf) -eq $CondaEnvName })) {
+    Invoke-CondaChecked create -n $CondaEnvName python=3.12 -y
 }
+$Python = (Invoke-CondaChecked run -n $CondaEnvName python -c "import sys; print(sys.executable)" | Out-String).Trim()
+function Invoke-EnvPython {
+    & $Python @args
+    if ($LASTEXITCODE -ne 0) { throw "Python thất bại ($LASTEXITCODE)." }
+}
+Invoke-EnvPython -c "import sys; sys.exit(sys.version_info[:2] < (3,12))"
 
-# 5. Kiểm tra hoặc tải Basalt Binary
-Write-Host "`n[4/5] Kiểm tra bộ thực thi Basalt..." -ForegroundColor Yellow
-$BasaltExe = Join-Path $BinDir "basalt.exe"
-if (-not (Test-Path $BasaltExe)) {
-    if ($ComputeCap -eq "8.6") {
-        $ReleaseUrl = "https://github.com/dunkman/Basalt-Ampere/releases/download/v0.7.2-ampere.1/basalt-v0.7.2-ampere.1-windows-x64-sm86.zip"
-        $ZipTmp = Join-Path $InstallDir "basalt-ampere-win.zip"
-        Write-Host "  - Đang tải Basalt-Ampere (sm_86) cho RTX 30-series..." -ForegroundColor Cyan
-        try {
-            Invoke-WebRequest -Uri $ReleaseUrl -OutFile $ZipTmp -UseBasicParsing
-            Expand-Archive -Path $ZipTmp -DestinationPath (Join-Path $InstallDir "_tmp_extract") -Force
-            $FoundExe = Get-ChildItem -Path (Join-Path $InstallDir "_tmp_extract") -Filter "basalt.exe" -Recurse | Select-Object -First 1
-            if ($FoundExe) {
-                Copy-Item -Path (Join-Path $FoundExe.DirectoryName "*") -Destination $BinDir -Recurse -Force
-                Write-Host "  - Đã giải nén basalt.exe vào $BinDir" -ForegroundColor Green
-            }
-            Remove-Item $ZipTmp -Force -ErrorAction SilentlyContinue
-            Remove-Item (Join-Path $InstallDir "_tmp_extract") -Recurse -Force -ErrorAction SilentlyContinue
-        } catch {
-            Write-Warning "Không thể tải tự động từ GitHub Release. Hãy tải bản zip Windows sm_86 từ https://github.com/dunkman/Basalt-Ampere/releases và giải nén basalt.exe vào $BinDir"
+Write-Host "[3/5] Kiểm tra Basalt Windows x64..."
+$BasaltExe = Join-Path $BinDir 'basalt.exe'
+$Server = Join-Path $InstallDir 'serve\server.py'
+if (!(Test-Path $BasaltExe) -or !(Test-Path $Server)) {
+    $TempDir = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))
+    try {
+        $Zip = Join-Path $TempDir.FullName 'basalt.zip'
+        Invoke-WebRequest -Uri $ReleaseUrl -OutFile $Zip -UseBasicParsing
+        if ((Get-FileHash $Zip -Algorithm SHA256).Hash -ne $Digest) { throw "ZIP sai SHA-256." }
+        Expand-Archive -LiteralPath $Zip -DestinationPath $TempDir.FullName -Force
+        $Root = Join-Path $TempDir.FullName "basalt-$Tag-windows-x64"
+        foreach ($Required in 'bin\basalt.exe','serve\server.py') {
+            if (!(Test-Path (Join-Path $Root $Required))) { throw "Thiếu $Required trong ZIP." }
         }
-    } else {
-        Write-Warning "Chưa có basalt.exe trong $BinDir. Vui lòng tải bản Basalt phù hợp kiến trúc Compute $ComputeCap và đặt basalt.exe vào $BinDir."
+        foreach ($Item in 'bin','serve','tools','data','lib','requirements.txt','pyproject.toml','uv.lock','LICENSE','THIRD_PARTY_LICENSES') {
+            $Source = Join-Path $Root $Item
+            if (Test-Path $Source) { Copy-Item -LiteralPath $Source -Destination $InstallDir -Recurse -Force }
+        }
+        Set-Content -LiteralPath $Marker -Value $ComputeCap -Encoding ascii
+    } finally {
+        if ($TempDir.Parent.FullName -eq [IO.Path]::GetTempPath().TrimEnd('\') -and ($TempDir.Name -as [guid])) {
+            Remove-Item -LiteralPath $TempDir.FullName -Recurse -Force
+        }
     }
+} elseif (!(Test-Path $Marker)) {
+    Write-Warning "Giữ binary có sẵn. Hãy kiểm tra bản này phù hợp với $Repo hoặc dùng thư mục mới."
+}
+
+Write-Host "[4/5] Cài phụ thuộc Python và CUDA 13..."
+$Requirements = Join-Path $InstallDir 'requirements.txt'
+if (Test-Path $Requirements) {
+    Invoke-EnvPython -m pip install -r $Requirements
 } else {
-    Write-Host "  - Đã có sẵn: $BasaltExe" -ForegroundColor Green
+    # Basalt-Ada publishes these pins in pyproject.toml.
+    Invoke-EnvPython -m pip install numpy==2.5.3 jinja2==3.1.6 markupsafe==3.0.3 regex==2026.9.10 pyyaml==6.0.3 tqdm==4.70.1 pillow==12.3.0 pypdf==7.0.1 psutil==7.2.2
+}
+Invoke-EnvPython -m pip install 'nvidia-cuda-runtime>=13,<14' 'nvidia-cublas>=13,<14'
+$PySite = (Invoke-EnvPython -c "import sysconfig; print(sysconfig.get_path('purelib'))" | Out-String).Trim()
+$Dlls = Get-ChildItem -Path (Join-Path $PySite 'nvidia') -Filter '*.dll' -Recurse
+foreach ($Name in 'cudart64_13.dll','cublas64_13.dll','cublasLt64_13.dll') {
+    $Dll = $Dlls | Where-Object Name -eq $Name | Select-Object -First 1
+    if (!$Dll) { throw "Thiếu CUDA DLL: $Name" }
+    $Dest = Join-Path $BinDir $Name
+    if (!(Test-Path $Dest) -or (Get-FileHash $Dest).Hash -ne (Get-FileHash $Dll.FullName).Hash) {
+        Copy-Item -LiteralPath $Dll.FullName -Destination $Dest -Force
+    }
 }
 
 # 6. Sinh file Start-Qwen4.bat theo đúng cấu hình máy & mở Firewall (tùy chọn)
@@ -138,7 +173,6 @@ set "PORT=$Port"
 set "MAX_CONTEXT=$MaxContext"
 set "PLE_IO=$PleIoMode"
 
-call conda activate $CondaEnvName
 cd /d "%BASALT_ROOT%\bin"
 
 set "MODEL_FILE="
@@ -160,14 +194,12 @@ echo PLE I/O     : %PLE_IO% (BASALT_PLE_CACHED=1)
 echo LAN Access  : http://0.0.0.0:%PORT% (API Key enabled)
 echo.
 
-"%BASALT_ROOT%\bin\basalt.exe" serve "%MODEL_FILE%" ^
+"%BASALT_ROOT%\bin\basalt.exe" serve "%MODEL_FILE%" --python "$Python" ^
   --host 0.0.0.0 ^
   --port %PORT% ^
   --api-key "%MY_API_KEY%" ^
   --kv k8v4 ^
-  --kv-resident 20480 ^
   --max-context %MAX_CONTEXT% ^
-  --drafter dflash2 ^
   --ple-io %PLE_IO%
 
 pause
@@ -188,7 +220,7 @@ if ($OpenFirewall) {
 
 Write-Host "`n==========================================================" -ForegroundColor Green
 Write-Host " HOÀN TẤT CÀI ĐẶT TẠI: $InstallDir" -ForegroundColor Green
-Write-Host " 1. Đặt file model .basalt vào: $ModelDir" -ForegroundColor White
+Write-Host " 1. Đặt $Pack vào $ModelDir" -ForegroundColor White
 Write-Host " 2. Click đúp '$StartBatPath' để chạy Server" -ForegroundColor White
 Write-Host " 3. Test từ CLI: .\ask.bat `"xin chào`"" -ForegroundColor White
 Write-Host "==========================================================" -ForegroundColor Green

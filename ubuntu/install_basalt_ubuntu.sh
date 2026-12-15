@@ -13,7 +13,11 @@ echo "=========================================================="
 echo "   BASALT + QWEN4-35B-A3B ONE-CLICK INSTALLER (UBUNTU)    "
 echo "=========================================================="
 
-mkdir -p "$INSTALL_DIR/bin" "$INSTALL_DIR/models"
+if [[ ${1:-} == --check ]]; then
+    INSTALL_DIR="$HOME"
+else
+    mkdir -p "$INSTALL_DIR/bin" "$INSTALL_DIR/models"
+fi
 
 echo -e "\n[1/6] Kiểm tra phần cứng GPU, RAM và ổ đĩa..."
 if ! command -v nvidia-smi &>/dev/null; then
@@ -21,10 +25,21 @@ if ! command -v nvidia-smi &>/dev/null; then
     exit 1
 fi
 
-GPU_INFO=$(nvidia-smi --query-gpu=name,memory.total,compute_cap --format=csv,noheader,nounits | sed -n '1p')
+GPU_INFO=$(nvidia-smi --query-gpu=name,memory.total,compute_cap,driver_version --format=csv,noheader,nounits | sed -n '1p')
 GPU_NAME=$(echo "$GPU_INFO" | cut -d',' -f1 | xargs)
 VRAM_MB=$(echo "$GPU_INFO" | cut -d',' -f2 | xargs)
 COMPUTE_CAP=$(echo "$GPU_INFO" | cut -d',' -f3 | xargs)
+
+DRIVER=$(echo "$GPU_INFO" | cut -d',' -f4 | xargs)
+if [[ ! "$VRAM_MB" =~ ^[0-9]+$ || ! "$DRIVER" =~ ^[0-9]+[.] || ${DRIVER%%.*} -lt 580 ]]; then
+    echo "Không đọc được VRAM hoặc driver NVIDIA thấp hơn R580." >&2
+    exit 1
+fi
+case "$(uname -m):$COMPUTE_CAP" in
+    x86_64:12.0) echo "Basalt v0.7.3 / Blackwell / NVFP4" ;;
+    x86_64:8.6) echo "Basalt-Ampere / Q4_K_S" ;;
+    *) echo "Chưa có cấu hình tự động cho $GPU_NAME (compute $COMPUTE_CAP)." >&2; exit 1 ;;
+esac
 
 TOTAL_RAM_GB=$(awk '/MemTotal/ {printf "%.0f", $2/1024/1024}' /proc/meminfo)
 FREE_DISK_GB=$(df -BG "$INSTALL_DIR" | awk 'NR==2 {gsub("G","",$4); print $4}')
@@ -37,7 +52,7 @@ if [ "$FREE_DISK_GB" -lt 38 ]; then
     echo "  [CẢNH BÁO] Ổ đĩa trống dưới 38 GB. Đảm bảo đủ dung lượng cho file .basalt!"
 fi
 
-if [ "$TOTAL_RAM_GB" -ge 32 ]; then
+if [ "$TOTAL_RAM_GB" -ge 46 ]; then
     PLE_IO="ram"
 else
     PLE_IO="direct"
@@ -47,12 +62,16 @@ if [ "$VRAM_MB" -ge 22000 ]; then
     MAX_CONTEXT=204800
 elif [ "$VRAM_MB" -ge 11000 ]; then
     MAX_CONTEXT=65536
-else
-    # Tối ưu cho RTX 5050 (8GB VRAM)
+elif [ "$VRAM_MB" -ge 7500 ]; then
     MAX_CONTEXT=32768
+else
+    echo "Cảnh báo: dưới 8 GB VRAM có thể không đủ cho Qwen4." >&2
+    MAX_CONTEXT=8192
 fi
 
 echo "  - Cấu hình chọn : Max Context=${MAX_CONTEXT} | --ple-io ${PLE_IO}"
+
+if [[ ${1:-} == --check ]]; then exit 0; fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/python-env.sh"
