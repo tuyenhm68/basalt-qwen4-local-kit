@@ -31,7 +31,7 @@ cd basalt-qwen4-local-kit
 
 1. Nếu tải bản ZIP, hãy giải nén toàn bộ trước khi chạy.
 2. Nhấp đúp `install.bat` ở thư mục gốc repo. Chấp thuận yêu cầu của Windows nếu bạn tin cậy bộ cài. Giữ cửa sổ mở trong lúc tải model.
-3. Khi cài xong, nhấp đúp `Start-Qwen4.bat` ngay bên cạnh `install.bat` để chạy server.
+3. Cửa sổ tự đóng sau khi cài thành công. Để chạy server, nhấp đúp `Start-Qwen4.bat` bên cạnh `install.bat`. Nếu gặp lỗi, cửa sổ sẽ giữ nguyên thông báo. Sau khi kết nối mạng ổn định, chạy lại `install.bat` để tiếp tục tải model.
 
 Thư mục chứa `install.bat` cũng là thư mục cài Basalt. Hãy giải nén repo vào ổ đĩa còn đủ chỗ và giữ lại thư mục này sau khi cài. Model nằm trong `.\models`. Nếu đã cài ở nơi khác, dùng `-InstallDir "$HOME\basalt"` khi cập nhật hoặc tải model để tiếp tục dùng bản cũ. Bộ cài không tự di chuyển dữ liệu.
 
@@ -57,7 +57,7 @@ Bộ cài tìm `CONDA_EXE`, sau đó kiểm tra `PATH` và các thư mục cài 
 
 Khi cài đầy đủ, script chạy `conda init --user` cho CMD và PowerShell của người dùng hiện tại. Dùng `-SkipCondaInit` để giữ nguyên cấu hình shell. `-CheckOnly` và `-ModelOnly` không khởi tạo Conda. Launcher và trình cập nhật dùng `Find-Conda.ps1` nên không cần kích hoạt môi trường thủ công.
 
-Sau khi cài, mở lại CMD hoặc PowerShell và kiểm tra bằng `conda --version` và `conda env list`. Không cần chạy lại `conda init --user` mỗi khi khởi động máy.
+Không bắt buộc kiểm tra Conda. Nếu muốn kiểm tra, mở cửa sổ CMD hoặc PowerShell mới và chạy `conda --version` và `conda env list`. Không cần chạy lại `conda init --user` mỗi khi khởi động máy.
 
 ### Tùy chọn cài đặt
 

@@ -9,7 +9,8 @@ echo Dang khoi dong bo cai Basalt...
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File ".\windows\Install-Basalt-Windows.ps1" %*
 set "RESULT=%ERRORLEVEL%"
 popd
-if not "%RESULT%"=="0" echo [LOI] Cai dat chua hoan tat. Xem thong bao phia tren. Ma loi: %RESULT%
+if "%RESULT%"=="0" exit /b 0
+echo [LOI] Cai dat chua hoan tat. Xem thong bao phia tren. Ma loi: %RESULT%
 pause
 exit /b %RESULT%
 

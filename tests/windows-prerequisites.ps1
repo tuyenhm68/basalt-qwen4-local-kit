@@ -13,6 +13,7 @@ try {
     function Invoke-WebRequest {
         param($Uri,$OutFile,[switch]$UseBasicParsing)
         $state.downloads++
+        if ($state.interrupt -and $state.downloads -eq 1) { throw 'Network interrupted' }
         $state.url = $Uri
         $state.file = $OutFile
         'mock' | Set-Content -LiteralPath $OutFile
@@ -49,6 +50,11 @@ try {
             "PASS VC=$vc Conda=$conda"
         }
     }
+    function Start-Sleep {}
+    $state = @{ status='Valid'; calls=0; downloads=0; interrupt=$true; code=0; conda=$true }
+    Initialize-BasaltPrerequisites 6>$null 3>$null
+    if ($state.calls -ne 1 -or $state.downloads -ne 2) { throw 'Prerequisite retry failed' }
+    'PASS interrupted prerequisite download'
     foreach ($case in 'signature','publisher','restart','failure') {
         $state = @{ status='Valid'; calls=0; code=0 }
         if ($case -eq 'signature') { $state.status='NotSigned' }

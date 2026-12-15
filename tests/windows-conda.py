@@ -41,6 +41,10 @@ with tempfile.TemporaryDirectory(prefix='Basalt conda ') as folder:
     assert not (root / 'calls.txt').exists()
     run(test)
     assert (root / 'calls.txt').read_text().strip() == 'init --user'
+    original = fake.read_bytes()
+    fake.write_text('@exit /b 1\n')
+    run(test)  # a failed profile update must not block installation
+    fake.write_bytes(original)
     # Capture the actual create command without contacting any channel.
     block = installer[installer.index('$EnvList ='):installer.index('$Python = (Invoke-CondaChecked run')]
     test.write_text("""param([switch]$Existing)

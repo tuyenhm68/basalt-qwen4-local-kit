@@ -31,7 +31,7 @@ cd basalt-qwen4-local-kit
 
 1. If you downloaded a ZIP file, extract the entire archive first.
 2. Double-click `install.bat` at the repository root. Approve Windows prompts if you trust the installer. Keep the window open while the model downloads.
-3. When installation finishes, double-click `Start-Qwen4.bat` next to `install.bat` to start the server.
+3. The window closes automatically after a successful install. To start the server, double-click `Start-Qwen4.bat` next to `install.bat`. On failure, the window stays open with the error. After a network interruption, run `install.bat` again to resume the model download.
 
 Basalt installs in the folder containing `install.bat`. Extract the repository to a drive with enough free space and keep this folder after installation. Models are stored in `.\models`. For an existing installation elsewhere, pass `-InstallDir "$HOME\basalt"` when updating or downloading models to keep using that installation. Existing files are not moved automatically.
 
@@ -57,7 +57,7 @@ The installer checks `CONDA_EXE`, then `PATH` and common Miniconda, Anaconda and
 
 A full install runs `conda init --user` for the current user's CMD and PowerShell. Use `-SkipCondaInit` to leave shell settings unchanged. `-CheckOnly` and `-ModelOnly` skip initialization. The launcher and updater use `Find-Conda.ps1` so you do not need to activate the environment manually.
 
-After installation, reopen CMD or PowerShell and check `conda --version` and `conda env list`. You do not need to repeat `conda init --user` after a reboot.
+To optionally verify Conda after installation, open a new CMD or PowerShell window and run `conda --version` and `conda env list`. You do not need to repeat `conda init --user` after a reboot.
 
 ### Installation options
 

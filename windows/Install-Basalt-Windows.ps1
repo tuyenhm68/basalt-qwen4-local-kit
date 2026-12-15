@@ -25,6 +25,21 @@ function Get-BasaltSha256([string]$Path) {
     } finally { $Hasher.Dispose() }
 }
 
+function Receive-SetupFile([string]$Url, [string]$File) {
+    # Windows PowerShell 5.1 progress rendering slows down large binary downloads.
+    $ProgressPreference = 'SilentlyContinue'
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        try {
+            Invoke-WebRequest -Uri $Url -OutFile $File -UseBasicParsing -ErrorAction Stop
+            return
+        } catch {
+            if ($attempt -eq 3) { throw }
+            Write-Warning "Tai bi gian doan. Thu lai lan $($attempt+1)/3..."
+            Start-Sleep -Seconds (2 * $attempt)
+        }
+    }
+}
+
 function Receive-BasaltModel {
     param([string]$Directory, [string]$Name, [string]$Url, [long]$Size, [string]$Sha256)
     New-Item -ItemType Directory -Force -Path $Directory | Out-Null
@@ -53,11 +68,11 @@ function Receive-BasaltModel {
             if (Test-Path -LiteralPath $Part) { $Have = (Get-Item -LiteralPath $Part).Length }
             if ($Have -lt $Size -and $Attempt -lt 5) { Start-Sleep -Seconds (3 * $Attempt) }
         }
-        if ($Have -lt $Size) { throw "Tai chua xong. Chay lai bo cai voi -ModelOnly va cung -InstallDir de tiep tuc." }
+        if ($Have -lt $Size) { throw "Tai chua xong. Chay lai bo cai de tiep tuc tai." }
         Write-Host "Kiem tra SHA-256 cua $Name..."
         if ($Have -ne $Size -or (Get-BasaltSha256 $Part) -ne $Sha256) {
             Move-Item -LiteralPath $Part -Destination "$Part.bad.$([guid]::NewGuid())"
-            throw "Sai kich thuoc hoac SHA-256. Da tach file loi. Chay lai -ModelOnly de tai moi."
+            throw "Sai kich thuoc hoac SHA-256. Da tach file loi. Chay lai bo cai de tai moi."
         }
         if ((Test-Path -LiteralPath $Target -PathType Leaf) -and (Get-Item -LiteralPath $Target).Length -eq 0) {
             [IO.File]::Replace($Part, $Target, "$Part.empty.$([guid]::NewGuid())")
@@ -124,7 +139,7 @@ function Install-BasaltPrerequisite([ValidateSet('VCRedist','Miniconda')]$Name) 
     $file = Join-Path ([IO.Path]::GetTempPath()) ("basalt-$Name-" + [guid]::NewGuid() + '.exe')
     try {
         Write-Host "Dang tai $Name tu $url"
-        Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing
+        Receive-SetupFile $url $file
         $signature = Get-AuthenticodeSignature -LiteralPath $file
         if ($signature.Status -ne 'Valid' -or
             $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ne $publisher) {
@@ -227,7 +242,7 @@ if ($VramMB -lt 7500) { Write-Warning "VRAM duoi 8 GB co the khong du de nap mod
 $ProfileTag = "$GpuName / $MaxContext tokens"
 $ReleaseUrl = "https://github.com/$Repo/releases/download/$Tag/basalt-$Tag-windows-x64.zip"
 $Marker = Join-Path $InstallDir '.basalt-compute'
-if ((Test-Path $Marker) -and (Get-Content $Marker -Raw).Trim() -ne $ComputeCap) {
+if ((Test-Path -LiteralPath $Marker) -and (Get-Content -LiteralPath $Marker -Raw).Trim() -ne $ComputeCap) {
     throw "Thu muc chua ban Basalt cho kien truc khac. Chon -InstallDir moi."
 }
 Write-Host "$Repo $Tag | $ProfileTag | --ple-io $PleIoMode | $Pack"
@@ -264,8 +279,11 @@ function Invoke-CondaChecked {
 }
 if (!$SkipCondaInit) {
     # On Windows the default shells are CMD and PowerShell.
-    Invoke-CondaChecked init --user
-    Write-Host 'Mo lai CMD hoac PowerShell de dung lenh conda. Trinh cai dat se tiep tuc.'
+    try {
+        Invoke-CondaChecked init --user
+    } catch {
+        Write-Warning 'Khong the khoi tao shell. Basalt se dung truc tiep Conda da tim thay.'
+    }
 }
 $EnvList = (Invoke-CondaChecked env list --json | Out-String | ConvertFrom-Json).envs
 if (-not ($EnvList | Where-Object { (Split-Path $_ -Leaf) -eq $CondaEnvName })) {
@@ -282,11 +300,11 @@ Invoke-EnvPython -c "import sys; sys.exit(sys.version_info[:2] < (3,12))"
 Write-Host "[3/7] Kiem tra Basalt Windows x64..."
 $BasaltExe = Join-Path $BinDir 'basalt.exe'
 $Server = Join-Path $InstallDir 'serve\server.py'
-if (!(Test-Path $BasaltExe) -or !(Test-Path $Server)) {
+if (!(Test-Path -LiteralPath $BasaltExe) -or !(Test-Path -LiteralPath $Server)) {
     $TempDir = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))
     try {
         $Zip = Join-Path $TempDir.FullName 'basalt.zip'
-        Invoke-WebRequest -Uri $ReleaseUrl -OutFile $Zip -UseBasicParsing
+        Receive-SetupFile $ReleaseUrl $Zip
         if ((Get-BasaltSha256 $Zip) -ne $Digest) { throw "ZIP sai SHA-256." }
         Expand-Archive -LiteralPath $Zip -DestinationPath $TempDir.FullName -Force
         $Root = Join-Path $TempDir.FullName "basalt-$Tag-windows-x64"
@@ -295,7 +313,7 @@ if (!(Test-Path $BasaltExe) -or !(Test-Path $Server)) {
         }
         foreach ($Item in 'bin','serve','tools','data','lib','requirements.txt','pyproject.toml','uv.lock','LICENSE','THIRD_PARTY_LICENSES') {
             $Source = Join-Path $Root $Item
-            if (Test-Path $Source) { Copy-Item -LiteralPath $Source -Destination $InstallDir -Recurse -Force }
+            if (Test-Path -LiteralPath $Source) { Copy-Item -LiteralPath $Source -Destination $InstallDir -Recurse -Force }
         }
         Set-Content -LiteralPath $Marker -Value $ComputeCap -Encoding ascii
     } finally {
@@ -303,26 +321,26 @@ if (!(Test-Path $BasaltExe) -or !(Test-Path $Server)) {
             Remove-Item -LiteralPath $TempDir.FullName -Recurse -Force
         }
     }
-} elseif (!(Test-Path $Marker)) {
+} elseif (!(Test-Path -LiteralPath $Marker)) {
     Write-Warning "Giu binary co san. Hay kiem tra ban nay phu hop voi $Repo hoac dung thu muc moi."
 }
 
 Write-Host "[4/7] Cai phu thuoc Python va CUDA 13..."
 $Requirements = Join-Path $InstallDir 'requirements.txt'
-if (Test-Path $Requirements) {
-    Invoke-EnvPython -m pip install -r $Requirements
+if (Test-Path -LiteralPath $Requirements) {
+    Invoke-EnvPython -m pip --disable-pip-version-check --no-input install -r $Requirements
 } else {
     # Basalt-Ada publishes these pins in pyproject.toml.
-    Invoke-EnvPython -m pip install numpy==2.5.3 jinja2==3.1.6 markupsafe==3.0.3 regex==2026.9.10 pyyaml==6.0.3 tqdm==4.70.1 pillow==12.3.0 pypdf==7.0.1 psutil==7.2.2
+    Invoke-EnvPython -m pip --disable-pip-version-check --no-input install numpy==2.5.3 jinja2==3.1.6 markupsafe==3.0.3 regex==2026.9.10 pyyaml==6.0.3 tqdm==4.70.1 pillow==12.3.0 pypdf==7.0.1 psutil==7.2.2
 }
-Invoke-EnvPython -m pip install 'nvidia-cuda-runtime>=13,<14' 'nvidia-cublas>=13,<14'
+Invoke-EnvPython -m pip --disable-pip-version-check --no-input install 'nvidia-cuda-runtime>=13,<14' 'nvidia-cublas>=13,<14'
 $PySite = (Invoke-EnvPython -c "import sysconfig; print(sysconfig.get_path('purelib'))" | Out-String).Trim()
-$Dlls = Get-ChildItem -Path (Join-Path $PySite 'nvidia') -Filter '*.dll' -Recurse
+$Dlls = Get-ChildItem -LiteralPath (Join-Path $PySite 'nvidia') -Filter '*.dll' -Recurse
 foreach ($Name in 'cudart64_13.dll','cublas64_13.dll','cublasLt64_13.dll') {
     $Dll = $Dlls | Where-Object Name -eq $Name | Select-Object -First 1
     if (!$Dll) { throw "Thieu CUDA DLL: $Name" }
     $Dest = Join-Path $BinDir $Name
-    if (!(Test-Path $Dest) -or (Get-BasaltSha256 $Dest) -ne (Get-BasaltSha256 $Dll.FullName)) {
+    if (!(Test-Path -LiteralPath $Dest) -or (Get-BasaltSha256 $Dest) -ne (Get-BasaltSha256 $Dll.FullName)) {
         Copy-Item -LiteralPath $Dll.FullName -Destination $Dest -Force
     }
 }
@@ -401,8 +419,8 @@ pause
 # Copy ask.bat sang InstallDir neu dang chay tu thu muc repo
 $CurrentScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $AskSource = Join-Path $CurrentScriptDir "ask.bat"
-if ((Test-Path $AskSource) -and ($CurrentScriptDir.TrimEnd('\') -ne $InstallDir.TrimEnd('\'))) {
-    Copy-Item -Path $AskSource -Destination (Join-Path $InstallDir "ask.bat") -Force
+if ((Test-Path -LiteralPath $AskSource) -and ($CurrentScriptDir.TrimEnd('\') -ne $InstallDir.TrimEnd('\'))) {
+    Copy-Item -LiteralPath $AskSource -Destination (Join-Path $InstallDir "ask.bat") -Force
 }
 
 # Include the updater when installing from a complete checkout.
