@@ -14,8 +14,7 @@ if [[ -f "$BASALT_ROOT/.basalt-config" ]]; then source "$BASALT_ROOT/.basalt-con
 source "$(dirname "${BASH_SOURCE[0]}")/python-env.sh"
 runtime_python "$BASALT_ROOT" 12
 export PATH="${PY_BIN%/*}:$PATH"
-SITE_PKGS=$("$PY_BIN" -c "import site; print(site.getsitepackages()[0])")
-export LD_LIBRARY_PATH="${SITE_PKGS}/nvidia/cu13/lib:${SITE_PKGS}/nvidia/cublas/lib:${SITE_PKGS}/nvidia/cuda_runtime/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+cuda_library_path
 
 # Cau hinh mac dinh toi uu cho RTX 5050 (8GB VRAM) tren Ubuntu 24.04
 MY_API_KEY="${MY_API_KEY:-CHANGE-ME-BEFORE-LAN-USE}"

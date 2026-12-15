@@ -6,8 +6,10 @@ fi
 set -euo pipefail
 
 INSTALL_DIR="${1:-$HOME/basalt}"
-PORT="${PORT:-8080}"
-API_KEY="${API_KEY:-CHANGE-ME-BEFORE-LAN-USE}"
+PORT=${PORT:-}
+API_KEY=${API_KEY:-}
+export PIP_NO_INPUT=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONNOUSERSITE=1
+unset PYTHONHOME PYTHONPATH
 
 echo "=========================================================="
 echo "   BASALT + QWEN4-35B-A3B ONE-CLICK INSTALLER (UBUNTU)    "
@@ -16,9 +18,15 @@ echo "=========================================================="
 if [[ ${1:-} == --check ]]; then
     INSTALL_DIR="$HOME"
 else
-    mkdir -p "$INSTALL_DIR/bin" "$INSTALL_DIR/models"
+    if [[ "$INSTALL_DIR" == -* ]]; then echo "Dung: bash install.sh [--check | THU_MUC]" >&2; exit 1; fi
+    mkdir -p -- "$INSTALL_DIR"
+    INSTALL_DIR=$(cd -- "$INSTALL_DIR" && pwd -P)
 fi
 
+if [[ -n $PORT ]] && { [[ ! $PORT =~ ^[0-9]{1,5}$ ]] || (( 10#$PORT < 1 || 10#$PORT > 65535 )); }; then
+    echo "PORT phai tu 1 den 65535." >&2
+    exit 1
+fi
 echo -e "\n[1/6] Kiem tra phan cung GPU, RAM va o dia..."
 if ! command -v nvidia-smi &>/dev/null; then
     echo "[LOI] Khong tim thay nvidia-smi! Hay cai NVIDIA Driver >= 580 truoc."
@@ -71,7 +79,10 @@ fi
 
 echo "  - Cau hinh chon : Max Context=${MAX_CONTEXT} | --ple-io ${PLE_IO}"
 
-if [[ ${1:-} == --check ]]; then exit 0; fi
+if [[ ${1:-} != --check && -f "$INSTALL_DIR/.basalt-compute" && $(<"$INSTALL_DIR/.basalt-compute") != "$COMPUTE_CAP" ]]; then
+    echo "Ban Basalt hien tai danh cho GPU khac. Hay chon thu muc moi." >&2
+    exit 1
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/python-env.sh"
@@ -84,15 +95,32 @@ find_base() {
     system_python 12 'import ensurepip, venv'
 }
 packages=()
-if ! command -v curl >/dev/null; then packages+=(curl); fi
+command -v curl >/dev/null || packages+=(curl)
+command -v flock >/dev/null || packages+=(util-linux)
+[[ -s /etc/ssl/certs/ca-certificates.crt ]] || packages+=(ca-certificates)
+[[ -f /usr/lib/x86_64-linux-gnu/libstdc++.so.6 ]] || packages+=(libstdc++6)
 if ! venv_ready && ! find_base; then
     packages+=(python3 python3-venv)
 fi
+echo "Goi he thong can cai: ${packages[*]:-khong co}"
+
+# Reject incompatible Linux runtimes before installing packages or downloading CUDA.
+glibc=$(getconf GNU_LIBC_VERSION)
+if ! dpkg --compare-versions "${glibc##* }" ge 2.38; then
+    echo "Basalt can glibc >= 2.38. Dung Ubuntu 24.04 tro len." >&2
+    exit 1
+fi
+if [[ ${1:-} == --check ]]; then exit 0; fi
+mkdir -p "$INSTALL_DIR/bin" "$INSTALL_DIR/models"
 if (( ${#packages[@]} )); then
     elevate=()
-    if (( EUID != 0 )); then elevate=(sudo); fi
-    "${elevate[@]}" apt-get update
-    "${elevate[@]}" apt-get install -y "${packages[@]}"
+    if (( EUID != 0 )); then
+        command -v sudo >/dev/null || { echo "Can sudo de cai goi he thong." >&2; exit 1; }
+        elevate=(sudo)
+    fi
+    apt=("${elevate[@]}" env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get -o Acquire::Retries=3 -o DPkg::Lock::Timeout=120)
+    "${apt[@]}" update
+    "${apt[@]}" install -y --no-install-recommends "${packages[@]}"
     hash -r
 fi
 if ! venv_ready; then
@@ -122,19 +150,28 @@ if [[ ! -f "$INSTALL_DIR/bin/basalt" || ! -f "$INSTALL_DIR/serve/server.py" ]]; 
     esac
     tmp=$(mktemp -d)
     trap 'rm -rf -- "$tmp"' EXIT
-    curl -fL --retry 3 "https://github.com/$repo/releases/download/$tag/basalt-$tag-linux-x64.tar.gz" -o "$tmp/package.tar.gz"
+    curl -q -fL --proto "=https" --connect-timeout 30 --retry 3 "https://github.com/$repo/releases/download/$tag/basalt-$tag-linux-x64.tar.gz" -o "$tmp/package.tar.gz"
     echo "$hash  $tmp/package.tar.gz" | sha256sum -c -
     tar -xzf "$tmp/package.tar.gz" -C "$tmp"
     server=$(find "$tmp" -path '*/serve/server.py' -print -quit)
     [[ -n "$server" ]] || { echo "Thieu serve/server.py" >&2; exit 1; }
     root=${server%/serve/server.py}
-    for item in bin serve data tools lib requirements.txt; do
+    for item in bin serve data tools lib requirements.txt pyproject.toml uv.lock LICENSE THIRD_PARTY_LICENSES; do
         if [[ -e "$root/$item" ]]; then cp -R "$root/$item" "$INSTALL_DIR/"; fi
     done
     if [[ -f "$root/basalt" ]]; then cp "$root/basalt" "$INSTALL_DIR/bin/"; fi
+    printf '%s\n' "$COMPUTE_CAP" > "$INSTALL_DIR/.basalt-compute"
 fi
 chmod +x "$INSTALL_DIR/bin/basalt"
 "$PY_BIN" -m pip install -r "$INSTALL_DIR/requirements.txt"
+
+# Validate Python dependencies and dynamic libraries before downloading the large model.
+cuda_library_path
+(
+    cd "$INSTALL_DIR"
+    "$PY_BIN" -B serve/server.py --help >/dev/null
+    bin/basalt --version
+)
 
 echo "[5/6] Cai script khoi dong..."
 for file in download_model.sh python-env.sh ask.sh start_qwen4.sh; do
@@ -154,13 +191,35 @@ if [[ -f "$SCRIPT_DIR/../basalt_update.py" && -f "$SCRIPT_DIR/update_basalt_ubun
 fi
 umask 077
 config="$INSTALL_DIR/.basalt-config"
-{
-    printf 'MY_API_KEY=${MY_API_KEY:-%q}\n' "$API_KEY"
-    printf 'PORT=${PORT:-%q}\n' "$PORT"
-    printf 'MAX_CONTEXT=${MAX_CONTEXT:-%q}\n' "$MAX_CONTEXT"
-    printf 'PLE_IO=${PLE_IO:-%q}\n' "$PLE_IO"
-} > "$config"
-chmod 600 "$config"
+# Preserve local settings without executing an existing shell config.
+BASALT_INSTALL_KEY="$API_KEY" "$PY_BIN" - "$config" "$PORT" "$MAX_CONTEXT" "$PLE_IO" <<'PY'
+import os, pathlib, re, secrets, shlex, sys, tempfile
+path, port, context, ple = sys.argv[1:]
+path = pathlib.Path(path)
+lines = path.read_text().splitlines() if path.exists() else []
+key = os.environ['BASALT_INSTALL_KEY']
+def set_default(name, value, replace=False):
+    for i, line in enumerate(lines):
+        if re.match(r'^\s*(?:export\s+)?'+name+'=', line):
+            placeholder = name == 'MY_API_KEY' and ('CHANGE-ME-BEFORE-LAN-USE' in line or
+                line.partition('=')[2].strip() in ('', "''", '""'))
+            if not replace and not placeholder:
+                return
+            break
+    else:
+        i = len(lines)
+        lines.append('')
+    lines[i] = name+'=${'+name+':-'+shlex.quote(value)+'}'
+if key == 'CHANGE-ME-BEFORE-LAN-USE':
+    key = ''
+set_default('MY_API_KEY', key or secrets.token_hex(16), bool(key))
+set_default('PORT', port or '8080', bool(port))
+set_default('MAX_CONTEXT', context)
+set_default('PLE_IO', ple)
+with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as f:
+    f.write('\n'.join(lines)+'\n')
+os.replace(f.name, path)
+PY
 echo "[6/6] Kiem tra model Qwen4..."
 if [[ ${SKIP_MODEL_DOWNLOAD:-0} != 1 ]]; then
     bash "$INSTALL_DIR/download_model.sh" "$INSTALL_DIR"

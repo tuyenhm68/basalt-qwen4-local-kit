@@ -24,13 +24,13 @@ download_model() (
         if (( have >= size )); then break; fi
         echo "Tai $name tu byte $have/$size (lan $attempt/5)"
         # Restart curl with the original URL to refresh signed redirects.
-        curl -fL --connect-timeout 30 --speed-limit 1024 --speed-time 120 \
+        curl -q -fL --proto "=https" --connect-timeout 30 --speed-limit 1024 --speed-time 120 \
             --continue-at - --output "$part" "$url" || echo "Ket noi bi gian doan." >&2
         if [[ -f "$part" ]]; then have=$(stat -c %s "$part"); fi
         if (( have < size && attempt < 5 )); then sleep "$((attempt*3))"; fi
     done
     if (( have < size )); then
-        echo "Chua tai xong. Chay lai download_model.sh de tiep tuc tu $have byte." >&2
+        echo "Chua tai xong. Chay lai bo cai de tiep tuc tu $have byte." >&2
         exit 1
     fi
     echo "Dang kiem tra SHA-256..."

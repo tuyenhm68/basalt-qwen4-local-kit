@@ -12,7 +12,10 @@ if [[ ! -f "$CONFIG" && ! -x "$ROOT/bin/basalt" ]]; then
 fi
 export ASK_KEY="${ASK_KEY:-}"
 MY_API_KEY="${MY_API_KEY:-}"
-if [[ -f "$CONFIG" ]]; then source "$CONFIG"; fi
+if [[ -f "$CONFIG" ]]; then
+    # shellcheck source=/dev/null
+    source "$CONFIG"
+fi
 REASONING=""
 if [[ ${1:-} == --notk ]]; then
     REASONING=off

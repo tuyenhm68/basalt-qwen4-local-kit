@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # Shared by installer, server and CLI. Keep venv symlinks intact.
 select_python() {
     local minimum=$1 check=$2 candidate
@@ -15,11 +16,19 @@ select_python() {
 
 system_python() {
     local minor=$1 check=$2
-    local -a versions=()
-    # Prefer the active python3, then look for versioned executables on PATH.
+    # Avoid enumerating every command on PATH (very slow on mounted drives).
     if select_python "$minor" "$check" python3 python; then return 0; fi
-    mapfile -t versions < <(compgen -c | grep -E '^python3[.][0-9]+$' | sort -ruV)
-    select_python "$minor" "$check" "${versions[@]}" /usr/bin/python3
+    local version
+    for ((version=15; version>=minor; version--)); do
+        if select_python "$minor" "$check" "python3.$version"; then return 0; fi
+    done
+    select_python "$minor" "$check" /usr/bin/python3
+}
+
+cuda_library_path() {
+    local site
+    site=$("$PY_BIN" -c 'import sysconfig; print(sysconfig.get_path("purelib"))') || return 1
+    export LD_LIBRARY_PATH="$site/nvidia/cu13/lib:$site/nvidia/cublas/lib:$site/nvidia/cuda_runtime/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 }
 
 runtime_python() {

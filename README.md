@@ -87,18 +87,21 @@ Leave the server running. In a second PowerShell window, send a test message. Us
 
 ## Ubuntu
 
-### 1. Prepare and install
+### 1. Install with one command
 
-The installer reuses a compatible `.venv`, then looks for `python3`, `python` or a versioned Python executable. The server requires Python 3.12 or later. Keep `python-env.sh` alongside the other scripts.
+Extract the entire repository and open a terminal at its root as a regular user on Ubuntu 24.04 or newer (x86-64). An NVIDIA R580 or newer driver and Internet access are required.
 
 ```bash
-sudo apt update
-sudo apt install -y curl git python3 python3-venv
-bash ubuntu/install_basalt_ubuntu.sh --check
-API_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(16))')" bash ubuntu/install_basalt_ubuntu.sh ~/basalt
+bash install.sh
 ```
 
-To change the port, prefix the install command with `PORT=8081`. To supply your own model, set `SKIP_MODEL_DOWNLOAD=1` and put the file in `~/basalt/models/`.
+The installer uses APT for missing system packages. Ubuntu may prompt for your `sudo` password. You do not need to install Python, pip or the CUDA Toolkit yourself. The script sets up a Python 3.12+ `.venv`, checks Basalt and the CUDA libraries, then downloads the appropriate model. Run the same command again to resume interrupted downloads.
+
+The default location is `~/basalt`. A random API key is stored in `~/basalt/.basalt-config` with mode `600`. Reinstalling preserves existing settings and keys, replacing the sample key if present. Use `API_KEY` or `PORT` to override them. Keep this file private.
+
+- Preview only: `bash install.sh --check`.
+- Custom folder: `bash install.sh "/mnt/ssd/Basalt"`. Substitute that path for `~/basalt` in subsequent commands.
+- Bring your own model: run `SKIP_MODEL_DOWNLOAD=1 bash install.sh` and put the `.basalt` file in `~/basalt/models/`.
 
 ### 2. Start the server and test chat
 
