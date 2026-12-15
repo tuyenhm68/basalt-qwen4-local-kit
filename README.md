@@ -99,8 +99,8 @@ Script sẽ tự động:
 3. Tải và kiểm tra SHA-256 gói Basalt phù hợp, cài phụ thuộc Python của server.
 4. Tự động tải gói wheel CUDA 13 (`nvidia-cublas`, `nvidia-cuda-runtime`) và trích xuất các file `cublas64_13.dll`, `cublasLt64_13.dll`, `cudart64_13.dll` đặt thẳng vào `E:\basalt\bin\` (không cần cài bộ CUDA Toolkit nặng hàng chục GB).
 5. Tạo `Start-Qwen4.bat` trong thư mục cài đặt theo VRAM thực tế.
-
 6. Tải model từ Hugging Face vào `models` và kiểm tra SHA-256 trước khi đổi tên file `.part` thành `.basalt`. RTX 30 dùng Heretic Q4_K_S-MTP (37,7 GB). RTX 40 và 50 dùng NVFP4 (34,4 GB).
+7. Tích hợp Auto Sync Context cho tài khoản Windows đang cài nếu có Strata Desktop. Dùng `-SkipStrataIntegration` để bỏ qua bước này. Các chế độ `-ModelOnly` và `-CheckOnly` không thay đổi lối tắt.
 
 **Bước 2. Máy đã cài hoặc cần tải tiếp**
 
@@ -187,3 +187,27 @@ New-NetFirewallRule -DisplayName "Basalt LLM Server (8080)" `
 | Tốc độ trên RTX 3090 tụt xuống **~14 tok/s** (thay vì 150–220 tok/s) | Lỗi nghẽn IOPS `FILE_FLAG_NO_BUFFERING` trên Windows khi dùng `--ple-io direct` hoặc ổ cứng chậm | Đặt biến môi trường `set BASALT_PLE_CACHED=1` và chuyển sang `--ple-io ram` (nếu RAM >= 48GB) hoặc đặt model trên SSD NVMe |
 | Lỗi `'utf-8' codec can't decode byte 0xf9` khi gọi từ Windows PowerShell 5.1 | `Invoke-RestMethod` của PS 5.1 gửi chuỗi tiếng Việt theo ANSI thay vì UTF-8 | Sử dụng công cụ `ask.bat` đi kèm trong repo (đã ép mảng byte UTF-8 và chạy streaming) |
 | Server load model thành công nhưng crash ngay khi gửi tin nhắn đầu tiên trên RTX 3090/3060 | Dùng nhầm bản pack `.basalt` nén `hc_fp8` (chỉ dành cho RTX 40/50-series) hoặc tràn VRAM | Trên dòng RTX 30-series (`sm_86`), chỉ dùng pack chuyển từ GGUF (`UD-IQ3_XXS`, `UD-Q3_K_XL`, `Q4_K_S`); nếu tràn VRAM ở 200K context hãy giảm `MAX_CONTEXT` hoặc tắt bớt ứng dụng ăn VRAM nền |
+
+
+## Auto Sync Context cho Strata Desktop trên Windows
+
+Bộ cài Windows tự tìm Strata tại `%LOCALAPPDATA%\Programs\Strata` và `%ProgramFiles%\Strata`. Nếu có, bộ cài sao lưu lối tắt gốc và tích hợp launcher vào Start Menu và Desktop của người dùng hiện tại. Lối tắt tùy chỉnh được giữ nguyên. Chạy bộ cài bằng tài khoản sẽ dùng Strata. Lựa chọn `-SkipStrataIntegration` không gỡ tích hợp đã có.
+
+Nếu chưa cài Strata, Basalt vẫn cài bình thường. Sau khi cài Strata, chạy `.\Install-StrataLauncher.ps1` từ thư mục cài Basalt hoặc chạy lệnh dưới từ thư mục gốc repo. Với đường dẫn tùy chỉnh, thêm `-StrataExe "D:\Apps\Strata\strata-desktop.exe"`.
+
+```powershell
+.\windows\Install-StrataLauncher.ps1
+```
+
+Thoát hẳn Strata, kể cả ở khay hệ thống. Mở lại bằng lối tắt **Strata** trên Desktop hoặc Start Menu. Mở trực tiếp file exe, lối tắt ghim cũ hoặc bật lại cửa sổ khi Strata còn chạy sẽ bỏ qua đồng bộ. Nếu cập nhật Strata ghi đè lối tắt, chạy lại lệnh cài launcher.
+
+Bạn cần thêm kết nối Basalt trong Strata một lần. Launcher không tạo provider hoặc sao chép API key từ Basalt. Launcher truy vấn song song các provider tùy chỉnh có tên `basalt` hoặc bắt đầu bằng `basalt-`, `basalt_`, `basalt.` hay `basalt `. Dùng Base URL của API (ví dụ `http://localhost:8080/v1`). Chỉ cấu hình địa chỉ bạn tin cậy. Khóa được gửi tới chính endpoint đó, không theo chuyển hướng. Launcher cập nhật `contextMax` theo ID chính xác của từng model. Khi server offline, từ chối khóa, không trả giới hạn hoặc trả ID khác, giá trị cũ được giữ nguyên. Thời gian chờ mặc định là 4 giây mỗi server. Không thay đổi cấu hình engine hoặc ngưỡng compact của Strata.
+
+Xem trước kết quả mà không sửa cấu hình hoặc mở ứng dụng, xem log lần khởi động gần nhất và khôi phục lối tắt nếu cần:
+
+```powershell
+.\windows\Start-Strata.ps1 -CheckOnly
+Get-Content "$env:LOCALAPPDATA\Basalt-Qwen4\StrataLauncher\last-sync.log"
+# Chỉ chạy lệnh dưới khi muốn gỡ tích hợp lối tắt
+.\windows\Install-StrataLauncher.ps1 -Restore
+```

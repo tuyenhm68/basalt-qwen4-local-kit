@@ -6,7 +6,8 @@
     [switch]$OpenFirewall,
     [switch]$CheckOnly,
     [switch]$ModelOnly,
-    [switch]$SkipModelDownload
+    [switch]$SkipModelDownload,
+    [switch]$SkipStrataIntegration
 )
 
 $ErrorActionPreference = "Stop"
@@ -79,7 +80,7 @@ $ModelDir = Join-Path $InstallDir "models"
 
 
 # 2. Kiểm tra điều kiện phần cứng (Pre-flight Checks)
-Write-Host "`n[1/6] Kiểm tra phần cứng GPU, RAM và ổ đĩa..." -ForegroundColor Yellow
+Write-Host "`n[1/7] Kiểm tra phần cứng GPU, RAM và ổ đĩa..." -ForegroundColor Yellow
 
 $NvidiaSmi = Get-Command "nvidia-smi.exe" -ErrorAction SilentlyContinue
 if (-not $NvidiaSmi) {
@@ -163,7 +164,7 @@ if ($ModelOnly) {
 New-Item -ItemType Directory -Force -Path $BinDir, $ModelDir | Out-Null
 
 # 3. Kiểm tra Conda & tạo môi trường Python 3.12
-Write-Host "`n[2/6] Thiết lập môi trường Conda Python 3.12 ('$CondaEnvName')..." -ForegroundColor Yellow
+Write-Host "`n[2/7] Thiết lập môi trường Conda Python 3.12 ('$CondaEnvName')..." -ForegroundColor Yellow
 $CondaCmd = Get-Command "conda" -ErrorAction SilentlyContinue
 if (-not $CondaCmd) {
     Write-Error "Không tìm thấy lệnh 'conda'. Hãy cài Miniconda3 (winget install -e --id Anaconda.Miniconda3) và chạy 'conda init powershell'."
@@ -184,7 +185,7 @@ function Invoke-EnvPython {
 }
 Invoke-EnvPython -c "import sys; sys.exit(sys.version_info[:2] < (3,12))"
 
-Write-Host "[3/6] Kiểm tra Basalt Windows x64..."
+Write-Host "[3/7] Kiểm tra Basalt Windows x64..."
 $BasaltExe = Join-Path $BinDir 'basalt.exe'
 $Server = Join-Path $InstallDir 'serve\server.py'
 if (!(Test-Path $BasaltExe) -or !(Test-Path $Server)) {
@@ -212,7 +213,7 @@ if (!(Test-Path $BasaltExe) -or !(Test-Path $Server)) {
     Write-Warning "Giữ binary có sẵn. Hãy kiểm tra bản này phù hợp với $Repo hoặc dùng thư mục mới."
 }
 
-Write-Host "[4/6] Cài phụ thuộc Python và CUDA 13..."
+Write-Host "[4/7] Cài phụ thuộc Python và CUDA 13..."
 $Requirements = Join-Path $InstallDir 'requirements.txt'
 if (Test-Path $Requirements) {
     Invoke-EnvPython -m pip install -r $Requirements
@@ -233,7 +234,7 @@ foreach ($Name in 'cudart64_13.dll','cublas64_13.dll','cublasLt64_13.dll') {
 }
 
 # 6. Sinh file Start-Qwen4.bat theo đúng cấu hình máy & mở Firewall (tùy chọn)
-Write-Host "`n[5/6] Tạo script khởi chạy nhanh Start-Qwen4.bat..." -ForegroundColor Yellow
+Write-Host "`n[5/7] Tạo script khởi chạy nhanh Start-Qwen4.bat..." -ForegroundColor Yellow
 $StartBatPath = Join-Path $InstallDir "Start-Qwen4.bat"
 $BatContent = @"
 @echo off
@@ -284,14 +285,33 @@ pause
 # Copy ask.bat sang InstallDir nếu đang chạy từ thư mục repo
 $CurrentScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $AskSource = Join-Path $CurrentScriptDir "ask.bat"
-if ((Test-Path $AskSource) -and ($CurrentScriptDir -ne $InstallDir)) {
+if ((Test-Path $AskSource) -and ($CurrentScriptDir.TrimEnd('\') -ne $InstallDir.TrimEnd('\'))) {
     Copy-Item -Path $AskSource -Destination (Join-Path $InstallDir "ask.bat") -Force
 }
 
-Write-Host "[6/6] Kiểm tra model Qwen4..."
+Write-Host "[6/7] Kiểm tra model Qwen4..."
 if (!$SkipModelDownload) {
     Receive-BasaltModel $ModelDir $Pack $ModelUrl $ModelSize $ModelHash
 }
+Write-Host "[7/7] Strata Auto Sync Context"
+if ($SkipStrataIntegration) {
+    Write-Host "Bỏ qua tích hợp Strata. Giữ nguyên các lối tắt hiện có."
+} else {
+    try {
+        foreach ($File in 'Start-Strata.ps1','Install-StrataLauncher.ps1') {
+            $Source = Join-Path $PSScriptRoot $File
+            $Destination = Join-Path $InstallDir $File
+            if (!(Test-Path -LiteralPath $Source -PathType Leaf)) { throw "Thiếu $Source" }
+            if ([IO.Path]::GetFullPath($Source) -ne [IO.Path]::GetFullPath($Destination)) {
+                Copy-Item -LiteralPath $Source -Destination $Destination -Force
+            }
+        }
+        & (Join-Path $PSScriptRoot 'Install-StrataLauncher.ps1') -IfInstalled
+    } catch {
+        Write-Warning "Không thể tích hợp Strata. Basalt vẫn dùng được. Chạy lại Install-StrataLauncher.ps1. $($_.Exception.Message)"
+    }
+}
+
 if ($OpenFirewall) {
     New-NetFirewallRule -DisplayName "Basalt LLM Server ($Port)" -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Private,Domain -ErrorAction SilentlyContinue | Out-Null
     Write-Host "  - Đã mở cổng $Port trên Windows Firewall cho mạng LAN." -ForegroundColor Green
