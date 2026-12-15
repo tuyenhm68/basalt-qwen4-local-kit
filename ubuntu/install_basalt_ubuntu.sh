@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Ubuntu /bin/sh may be dash. Switch before parsing Bash-specific syntax.
+if [ -z "${BASH_VERSION:-}" ]; then
+    exec bash "$0" "$@"
+fi
 set -euo pipefail
 
 INSTALL_DIR="${1:-$HOME/basalt}"
@@ -11,7 +15,7 @@ echo "=========================================================="
 
 mkdir -p "$INSTALL_DIR/bin" "$INSTALL_DIR/models"
 
-echo -e "\n[1/5] Kiểm tra phần cứng GPU, RAM và ổ đĩa..."
+echo -e "\n[1/6] Kiểm tra phần cứng GPU, RAM và ổ đĩa..."
 if ! command -v nvidia-smi &>/dev/null; then
     echo "[LỖI] Không tìm thấy nvidia-smi! Hãy cài NVIDIA Driver >= 580 trước."
     exit 1
@@ -52,7 +56,7 @@ echo "  - Cấu hình chọn : Max Context=${MAX_CONTEXT} | --ple-io ${PLE_IO}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/python-env.sh"
-echo "[2/5] Kiểm tra Python 3.12+ và venv..."
+echo "[2/6] Kiểm tra Python 3.12+ và venv..."
 VENV_DIR="$INSTALL_DIR/.venv"
 venv_ready() {
     select_python 12 'import pip' "$VENV_DIR/bin/python3" "$VENV_DIR/bin/python"
@@ -80,11 +84,11 @@ if ! venv_ready; then
 fi
 
 echo "Python trong môi trường ảo: $PY_BIN ($("$PY_BIN" --version))"
-echo -e "\n[3/5] Cài đặt thư viện Python & CUDA 13 Runtime Wheels..."
+echo -e "\n[3/6] Cài đặt thư viện Python & CUDA 13 Runtime Wheels..."
 "$PY_BIN" -m pip install --upgrade pip
 "$PY_BIN" -m pip install 'nvidia-cuda-runtime>=13,<14' 'nvidia-cublas>=13,<14'
 
-echo "[4/5] Kiểm tra Basalt Linux x64..."
+echo "[4/6] Kiểm tra Basalt Linux x64..."
 if [[ ! -f "$INSTALL_DIR/bin/basalt" || ! -f "$INSTALL_DIR/serve/server.py" ]]; then
     case "$(uname -m):$COMPUTE_CAP" in
         x86_64:8.6)
@@ -113,8 +117,8 @@ fi
 chmod +x "$INSTALL_DIR/bin/basalt"
 "$PY_BIN" -m pip install -r "$INSTALL_DIR/requirements.txt"
 
-echo "[5/5] Cài script khởi động..."
-for file in python-env.sh ask.sh start_qwen4.sh; do
+echo "[5/6] Cài script khởi động..."
+for file in download_model.sh python-env.sh ask.sh start_qwen4.sh; do
     if [[ ! "$SCRIPT_DIR/$file" -ef "$INSTALL_DIR/$file" ]]; then
         install -m 755 "$SCRIPT_DIR/$file" "$INSTALL_DIR/$file"
     else
@@ -130,4 +134,11 @@ config="$INSTALL_DIR/.basalt-config"
     printf 'PLE_IO=${PLE_IO:-%q}\n' "$PLE_IO"
 } > "$config"
 chmod 600 "$config"
-echo "Đã cài Basalt vào $INSTALL_DIR. Đặt model vào $INSTALL_DIR/models rồi chạy $INSTALL_DIR/start_qwen4.sh"
+echo "[6/6] Kiểm tra model Qwen4..."
+if [[ ${SKIP_MODEL_DOWNLOAD:-0} != 1 ]]; then
+    bash "$INSTALL_DIR/download_model.sh" "$INSTALL_DIR"
+else
+    echo "Đã bỏ qua tải model. Đặt file .basalt vào $INSTALL_DIR/models trước khi chạy."
+fi
+echo "Đã cài Basalt vào $INSTALL_DIR. Khởi động bằng lệnh"
+printf '  bash %q\n' "$INSTALL_DIR/start_qwen4.sh"

@@ -102,14 +102,22 @@ chmod +x install_basalt_ubuntu.sh start_qwen4.sh ask.sh
 ./install_basalt_ubuntu.sh ~/basalt
 cd ~/basalt
 ```
-Sau khi đặt file `.basalt` vào `~/basalt/models/`, chạy server:
+Bộ cài tự tải [NVFP4 cho RTX 5050](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) (34,4 GB) hoặc [Heretic Q4_K_S-MTP cho RTX 3060/3090](https://huggingface.co/ristiisa/Qwen4-35B-A3B-Heretic-Q4_K_S-Basalt-Ampere) (37,7 GB). Nếu thư mục models đã có file `.basalt` khác rỗng, bộ cài giữ nguyên và bỏ qua tải. Để tự chọn model, dùng `SKIP_MODEL_DOWNLOAD=1 bash install_basalt_ubuntu.sh ~/basalt`.
+
+Nếu đã cài hoặc mạng bị ngắt, chạy lệnh sau từ thư mục `ubuntu` của repo đã cập nhật. File `.part` được tải tiếp và chỉ đổi thành `.basalt` sau khi kiểm tra SHA-256.
+
 ```bash
-./start_qwen4.sh
+bash download_model.sh ~/basalt
+```
+
+Khởi động server
+```bash
+bash "$HOME/basalt/start_qwen4.sh"
 ```
 Test nhanh từ một cửa sổ terminal khác:
 ```bash
-./ask.sh "Giải thích ngắn gọn kiến trúc MoE của Qwen4"
-./ask.sh --notk "Viết hàm Python sắp xếp nhanh Quicksort"
+~/basalt/ask.sh "Giải thích ngắn gọn kiến trúc MoE của Qwen4"
+~/basalt/ask.sh --notk "Viết hàm Python sắp xếp nhanh Quicksort"
 ```
 
 ---

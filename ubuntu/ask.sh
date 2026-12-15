@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Ubuntu /bin/sh may be dash. Switch before parsing Bash-specific syntax.
+if [ -z "${BASH_VERSION:-}" ]; then
+    exec bash "$0" "$@"
+fi
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

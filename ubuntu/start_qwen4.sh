@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Ubuntu /bin/sh may be dash. Switch before parsing Bash-specific syntax.
+if [ -z "${BASH_VERSION:-}" ]; then
+    exec bash "$0" "$@"
+fi
 set -euo pipefail
 
 BASALT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,9 +23,10 @@ PORT="${PORT:-8080}"
 MAX_CONTEXT="${MAX_CONTEXT:-32768}"
 PLE_IO="${PLE_IO:-ram}"
 
-MODEL_FILE=$(find "$BASALT_ROOT/models" -maxdepth 2 -type f -name "*.basalt" -print -quit)
+MODEL_FILE=$(find "$BASALT_ROOT/models" -maxdepth 2 -type f -size +0c -name "*.basalt" -print -quit)
 if [ -z "$MODEL_FILE" ]; then
     echo "[LỖI] Không tìm thấy file .basalt nào trong $BASALT_ROOT/models!"
+    printf '  bash %q %q\n' "$BASALT_ROOT/download_model.sh" "$BASALT_ROOT"
     exit 1
 fi
 

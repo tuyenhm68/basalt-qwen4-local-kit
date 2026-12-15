@@ -20,3 +20,6 @@ key.txt
 *.log
 
 .basalt-config
+
+*.basalt.part*
+models/.download.lock
