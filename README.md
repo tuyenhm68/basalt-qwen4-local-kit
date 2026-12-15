@@ -51,6 +51,8 @@ After checking the GPU and driver, the script installs only missing prerequisite
 
 Miniconda installs for the current user in `$env:USERPROFILE\miniconda3` without replacing the default Python or adding Python directories to `PATH`. The script creates the `basalt` environment with Python 3.12, installs CUDA 13 DLLs, downloads the model and writes the launcher.
 
+For new environments, the installer uses only `conda-forge` to obtain Python 3.12, pip and their dependencies. Your existing Conda channel settings stay unchanged. If an older installer stopped with `CondaToSNonInteractiveError`, update the repository and rerun `install.bat`. Keep your existing Miniconda installation.
+
 The installer checks `CONDA_EXE`, then `PATH` and common Miniconda, Anaconda and Miniforge folders. For a custom location, set `$env:CONDA_EXE` to the executable before running the installer.
 
 A full install runs `conda init --user` for the current user's CMD and PowerShell. Use `-SkipCondaInit` to leave shell settings unchanged. `-CheckOnly` and `-ModelOnly` skip initialization. The launcher and updater use `Find-Conda.ps1` so you do not need to activate the environment manually.

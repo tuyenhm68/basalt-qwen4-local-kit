@@ -269,7 +269,8 @@ if (!$SkipCondaInit) {
 }
 $EnvList = (Invoke-CondaChecked env list --json | Out-String | ConvertFrom-Json).envs
 if (-not ($EnvList | Where-Object { (Split-Path $_ -Leaf) -eq $CondaEnvName })) {
-    Invoke-CondaChecked create -n $CondaEnvName python=3.12 -y
+    Write-Host "Tao moi truong $CondaEnvName voi Python 3.12 va pip tu conda-forge..."
+    Invoke-CondaChecked create -n $CondaEnvName --override-channels --channel conda-forge python=3.12 pip -y
 }
 $Python = (Invoke-CondaChecked run -n $CondaEnvName python -c "import sys; print(sys.executable)" | Out-String).Trim()
 function Invoke-EnvPython {

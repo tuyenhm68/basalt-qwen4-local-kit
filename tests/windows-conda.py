@@ -41,6 +41,24 @@ with tempfile.TemporaryDirectory(prefix='Basalt conda ') as folder:
     assert not (root / 'calls.txt').exists()
     run(test)
     assert (root / 'calls.txt').read_text().strip() == 'init --user'
+    # Capture the actual create command without contacting any channel.
+    block = installer[installer.index('$EnvList ='):installer.index('$Python = (Invoke-CondaChecked run')]
+    test.write_text("""param([switch]$Existing)
+$CondaEnvName = 'test-env'
+function Invoke-CondaChecked {
+    if ($args[0] -eq 'env') {
+        if ($Existing) { return '{"envs":["C:/envs/test-env"]}' }
+        return '{"envs":[]}'
+    }
+    $args -join ' ' | Set-Content -LiteralPath (Join-Path $PSScriptRoot 'create.txt')
+}
+""" + block)
+    run(test, '-Existing')
+    assert not (root / 'create.txt').exists()
+    run(test)
+    assert (root / 'create.txt').read_text().split() == (
+        'create -n test-env --override-channels --channel conda-forge python=3.12 pip -y'.split())
+    print('PASS conda-forge only for new environments; existing environments reused')
     # CMD runs its AutoRun hook again inside FOR /F, which can overwrite CONDA_EXE.
     # Pin the test executable in the temporary copy after testing discovery.
     helper.write_text(helper.read_text().replace(
