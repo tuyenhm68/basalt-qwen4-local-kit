@@ -1,213 +1,187 @@
-# Basalt Qwen4-35B-A3B One-Click Kit
+# Basalt Qwen4-35B-A3B
 
-Bộ cài Qwen4-35B-A3B cho Windows x64 (GeForce RTX 30, 40, 50) và Ubuntu x86-64 (RTX 50). Chọn bản Basalt theo compute capability của GPU đầu tiên trong `nvidia-smi`. Kiểm tra trước khi cài nếu máy có nhiều GPU hoặc đang dùng binary từ máy khác.
+**Tiếng Việt** · [English](README.en.md)
 
----
+Bộ cài này chạy Qwen4-35B-A3B trên máy có GPU NVIDIA. Bộ cài chọn bản Basalt và model theo GPU đầu tiên mà `nvidia-smi` liệt kê, sau đó tạo lệnh khởi động theo dung lượng VRAM. Bạn có thể dùng giao diện web, hỏi đáp từ terminal hoặc kết nối ứng dụng qua API.
 
-## 1. Cấu trúc thư mục dự án
+[Windows](#windows) · [Ubuntu](#ubuntu) · [API](#api) · [Strata](#strata) · [Xử lý sự cố](#troubleshooting)
 
-```text
-basalt-qwen4-oneclick/
-├── README.md                         # Tài liệu hướng dẫn cài đặt & vận hành chi tiết
-├── .gitignore                        # Chặn đẩy nhầm file model (.basalt/.gguf) & DLL lên Git
-├── windows/
-│   ├── Install-Basalt-Windows.ps1    # Script All-in-One: Kiểm tra phần cứng, tạo Conda, nạp CUDA 13 DLL
-│   ├── Start-Qwen4.bat               # Click-đúp khởi động Basalt LAN Server (bản mẫu 16K, bộ cài tạo launcher riêng)
-│   └── ask.bat                       # Công cụ test chat streaming UTF-8 & đo tốc độ tok/s từ CLI
-└── ubuntu/
-    ├── download_model.sh             # Tải tiếp và kiểm tra SHA-256
-    ├── python-env.sh                 # Chọn Python
-    ├── install_basalt_ubuntu.sh      # Script All-in-One cài đặt cho Ubuntu 24.04 (RTX 50 / 30-series)
-    ├── start_qwen4.sh                # Khởi chạy Basalt LAN Server trên Linux
-    └── ask.sh                        # Công cụ test chat streaming & đo TTFT/tok/s trên Linux
+## Trước khi cài
+
+- Dùng Windows 10/11 x64 hoặc Ubuntu 24.04 x86-64 với driver NVIDIA R580 trở lên cho CUDA 13. Chạy `nvidia-smi` để kiểm tra.
+- Dành ít nhất 38 GiB trống cho model và thêm dung lượng cho môi trường Python, thư viện CUDA và file tạm.
+- Chạy các lệnh cài đặt từ thư mục gốc của repo. Thay đường dẫn ví dụ nếu máy không có ổ `E:` hoặc bạn muốn cài ở nơi khác.
+
+```sh
+git clone https://github.com/tuyenhm68/basalt-qwen4-local-kit.git
+cd basalt-qwen4-local-kit
 ```
 
----
+| Hệ điều hành | GPU | Compute capability | Basalt | Model tự tải |
+|---|---|---|---|---|
+| Windows, Ubuntu | RTX 30 | 8.6 | [Ampere v0.7.2-ampere.1](https://github.com/dunkman/Basalt-Ampere/releases/tag/v0.7.2-ampere.1) | [Heretic Q4_K_S-MTP](https://huggingface.co/ristiisa/Qwen4-35B-A3B-Heretic-Q4_K_S-Basalt-Ampere) · 37.7 GB |
+| Windows | RTX 40 | 8.9 | [Ada v0.7.3-ada.5](https://github.com/KurrynDev13/Basalt-Ada/releases/tag/v0.7.3-ada.5) | [NVFP4](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) · 34.4 GB |
+| Windows, Ubuntu | RTX 50 | 12.0 | [Basalt v0.7.3](https://github.com/jesdga95/basalt/releases/tag/v0.7.3) | [NVFP4](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) · 34.4 GB |
 
-## 2. Phân loại kiến trúc GPU & Bản Model khuyên dùng
+**Khóa API.** Server mặc định lắng nghe trên mọi giao diện mạng (`0.0.0.0:8080`). Các ví dụ bên dưới tạo khóa ngẫu nhiên khi cài mới. Nếu đã có khóa, hãy dùng lại khóa đó để các ứng dụng đang kết nối tiếp tục hoạt động. Không dùng giá trị mẫu `CHANGE-ME-BEFORE-LAN-USE` trên mạng LAN.
 
-| Nền tảng | Compute | Gói Windows/Linux | Model đề xuất |
-|---|---|---|---|
-| Windows RTX 30 | 8.6 | [Ampere v0.7.2-ampere.1](https://github.com/dunkman/Basalt-Ampere/releases/tag/v0.7.2-ampere.1) | [Q4_K_S-MTP](https://huggingface.co/ristiisa/Qwen4-35B-A3B-Heretic-Q4_K_S-Basalt-Ampere) hoặc pack IQ3 tương thích Ampere |
-| Windows RTX 40 | 8.9 | [Ada v0.7.3-ada.5](https://github.com/KurrynDev13/Basalt-Ada/releases/tag/v0.7.3-ada.5) | [NVFP4](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) |
-| Windows và Ubuntu RTX 50 | 12.0 | [Basalt v0.7.3](https://github.com/jesdga95/basalt/releases/tag/v0.7.3) | [NVFP4](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) |
+## Windows
 
-### Context mặc định theo VRAM
+### 1. Chuẩn bị PowerShell
 
-| VRAM gần đúng | Windows RTX 30/40 | Windows RTX 50 | Ubuntu RTX 50 |
-|---|---:|---:|---:|
-| 4–6 GB | 8192 | 8192 | 8192 |
-| 8–10 GB | 16384 | 32768 | 32768 |
-| 12 GB | 32768 | 32768 | 65536 |
-| 16–20 GB | 65536 | 65536 | 65536 |
-| 24 GB trở lên | 204800 | 204800 | 204800 |
+Nếu máy chưa có Visual C++ Redistributable và Miniconda, cài chúng bằng WinGet. Sau đó mở Anaconda PowerShell Prompt và chuyển về thư mục repo.
 
-Đây là cấu hình khởi điểm cho một GPU. Dung lượng trống, pack và RAM ảnh hưởng đến khả năng nạp model. Máy dưới 8 GB VRAM có thể không nạp được Qwen4. Nếu hết VRAM, giảm `MAX_CONTEXT` trong launcher Windows đã tạo hoặc chạy `MAX_CONTEXT=16384 bash ~/basalt/start_qwen4.sh`. Bộ cài chọn `--ple-io direct` dưới 46 GiB RAM khả dụng theo hệ điều hành và `ram` từ ngưỡng đó. Dùng `--kv k8v4` không ép bật streaming. Giữ nguyên bản cài đang hoạt động khi thử GPU khác bằng cách cài sang thư mục riêng.
+```powershell
+winget install -e --id Microsoft.VCRedist.2015+.x64
+winget install -e --id Anaconda.Miniconda3
+```
 
-Kiểm tra GPU, driver, binary dự kiến và context mà không cài đặt, từ thư mục gốc repo:
+### 2. Kiểm tra và cài đặt
+
+`-CheckOnly` hiển thị GPU, bản Basalt, model và context dự kiến mà không cài phần mềm. Lệnh cài tạo môi trường Conda `basalt` với Python 3.12, cài các DLL CUDA 13, tải model và tạo launcher.
 
 ```powershell
 .\windows\Install-Basalt-Windows.ps1 -CheckOnly
+$key = [guid]::NewGuid().ToString("N")
+.\windows\Install-Basalt-Windows.ps1 -InstallDir "E:\basalt" -ApiKey $key
 ```
 
+| Tùy chọn | Tác dụng |
+|---|---|
+| `-ModelOnly` | Chỉ tải hoặc tải tiếp model, giữ nguyên môi trường và launcher. |
+| `-SkipModelDownload` | Dùng model riêng. Đặt file `.basalt` trong `E:\basalt\models`. |
+| `-Port 8080` | Chọn cổng HTTP. |
+| `-OpenFirewall` | Mở cổng TCP trên mạng Private và Domain. Cần quyền quản trị. |
+| `-SkipStrataIntegration` | Bỏ qua bước tích hợp Strata và giữ nguyên các lối tắt. |
+
+### 3. Khởi động và thử chat
+
+```powershell
+& "E:\basalt\Start-Qwen4.bat"
+```
+
+Giữ cửa sổ server mở. Trong cửa sổ PowerShell thứ hai, thử hỏi bằng tiếng Việt. Dùng `--notk` để tắt suy luận.
+
+```powershell
+& "E:\basalt\ask.bat" "Xin chao"
+& "E:\basalt\ask.bat" --notk "Giai thich MoE trong mot cau"
+```
+
+## Ubuntu
+
+### 1. Chuẩn bị và cài đặt
+
+Bộ cài ưu tiên môi trường `.venv` tương thích, sau đó tìm `python3`, `python` hoặc lệnh Python có số phiên bản. Server yêu cầu Python 3.12 trở lên. Giữ `python-env.sh` cùng các script khác.
+
 ```bash
+sudo apt update
+sudo apt install -y curl git python3 python3-venv
 bash ubuntu/install_basalt_ubuntu.sh --check
+API_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(16))')" bash ubuntu/install_basalt_ubuntu.sh ~/basalt
 ```
 
-Các lệnh này không nạp model. Kiểm thử mô phỏng nằm ở `tests/windows-profiles.ps1` và `tests/ubuntu-profiles.sh`.
+Để đổi cổng, đặt `PORT=8081` trước lệnh cài. Nếu bạn tự chuẩn bị model, đặt `SKIP_MODEL_DOWNLOAD=1` và chép file vào `~/basalt/models/`.
 
----
+### 2. Khởi động và thử chat
 
-## 3. Chuẩn bị công cụ nền tảng (Dành cho máy mới tinh)
+```bash
+bash ~/basalt/start_qwen4.sh
+```
 
-### Trên Windows 10 / 11 (RTX 30/40/50)
-Mở **PowerShell (Run as Administrator)** và chạy lần lượt các lệnh sau:
+Mở terminal thứ hai để gửi câu hỏi.
+
+```bash
+bash ~/basalt/ask.sh "Xin chao"
+bash ~/basalt/ask.sh --notk "Giai thich MoE trong mot cau"
+```
+
+## Tải tiếp model
+
+Cả hai bộ cài thử tối đa 5 lần. Giữ file `.part` và chạy lệnh tương ứng bên dưới từ repo với đúng thư mục cài ban đầu. File chỉ được đổi sang `.basalt` sau khi khớp kích thước và SHA-256. Nếu thư mục `models` đã có file `.basalt` khác rỗng, bộ cài bỏ qua tải và không xác minh lại file đó.
 
 ```powershell
-# 1. Mở khóa chạy script PowerShell nội bộ
-Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned -Force
-
-# 2. Cài đặt VC++ 2015-2022 Redistributable & Miniconda3 qua winget
-winget install -e --id Microsoft.VCRedist.2015+.x64 --accept-package-agreements --accept-source-agreements
-winget install -e --id Anaconda.Miniconda3 --accept-package-agreements --accept-source-agreements
+.\windows\Install-Basalt-Windows.ps1 -InstallDir "E:\basalt" -ModelOnly
 ```
-* Đảm bảo đã cài đặt **NVIDIA Game Ready / Studio Driver >= 580** (hỗ trợ CUDA 13). Kiểm tra bằng lệnh `nvidia-smi`.
-* Sau khi cài Miniconda, mở cửa sổ **Anaconda PowerShell Prompt** và chạy `conda init powershell`, rồi khởi động lại PowerShell.
-
-### Trên Ubuntu 24.04 LTS (RTX 50)
-```bash
-sudo apt update && sudo apt install -y curl wget unzip git python3 python3-venv
-# Kiểm tra NVIDIA Driver (>= 580 cho CUDA 13 trên Ubuntu)
-nvidia-smi
-```
-
----
-
-## 4. Cài đặt & Sử dụng nhanh (One-Click)
-
-### A. Trên Windows (RTX 30/40/50)
-
-**Bước 1: Chạy trình cài đặt tự động**
-Copy thư mục `windows` (hoặc giải nén vào `E:\basalt`), mở PowerShell và chạy:
-```powershell
-cd E:\basalt
-.\Install-Basalt-Windows.ps1 -InstallDir "E:\basalt"
-```
-Script sẽ tự động:
-1. Kiểm tra GPU, VRAM, RAM hệ thống và dung lượng ổ cứng trống.
-2. Tạo môi trường Conda `basalt` với **Python 3.12**.
-3. Tải và kiểm tra SHA-256 gói Basalt phù hợp, cài phụ thuộc Python của server.
-4. Tự động tải gói wheel CUDA 13 (`nvidia-cublas`, `nvidia-cuda-runtime`) và trích xuất các file `cublas64_13.dll`, `cublasLt64_13.dll`, `cudart64_13.dll` đặt thẳng vào `E:\basalt\bin\` (không cần cài bộ CUDA Toolkit nặng hàng chục GB).
-5. Tạo `Start-Qwen4.bat` trong thư mục cài đặt theo VRAM thực tế.
-6. Tải model từ Hugging Face vào `models` và kiểm tra SHA-256 trước khi đổi tên file `.part` thành `.basalt`. RTX 30 dùng Heretic Q4_K_S-MTP (37,7 GB). RTX 40 và 50 dùng NVFP4 (34,4 GB).
-7. Tích hợp Auto Sync Context cho tài khoản Windows đang cài nếu có Strata Desktop. Dùng `-SkipStrataIntegration` để bỏ qua bước này. Các chế độ `-ModelOnly` và `-CheckOnly` không thay đổi lối tắt.
-
-**Bước 2. Máy đã cài hoặc cần tải tiếp**
-
-Nếu đã có file `.basalt` khác rỗng ngay trong `models`, bộ cài giữ nguyên và bỏ qua tải, không kiểm tra lại nội dung model riêng. Nếu mạng gián đoạn, bộ cài thử tối đa 5 lần. Giữ file `.part` và chạy từ thư mục chứa script với cùng đường dẫn cài đặt để tiếp tục mà không thay đổi Conda, launcher hay API key.
-
-```powershell
-.\Install-Basalt-Windows.ps1 -InstallDir "E:\basalt" -ModelOnly
-```
-
-Để tự chọn model khi cài mới, thêm `-SkipModelDownload`. Để xem trước model theo GPU, dùng `-CheckOnly`.
-
-**Bước 3: Khởi động Server & Test**
-- Click đúp **`Start-Qwen4.bat`** để mở Server ở cổng `8080` (tích hợp sẵn Web UI tại `http://localhost:8080`).
-- Test từ dòng lệnh bằng **`ask.bat`**:
-  ```powershell
-  .\ask.bat "Viết đoạn HTML dùng Three.js quay một khối lập phương 3D"
-  .\ask.bat --notk "Viết hàm Python kiểm tra số nguyên tố"   # Tắt suy luận (Thinking off)
-  ```
-
----
-
-### B. Trên Ubuntu 24.04 (RTX 50)
-
-Bộ cài dùng lại `.venv` tương thích hoặc ưu tiên `python3` từ 3.12 trở lên, kể cả 3.14. Nếu thiếu hỗ trợ tạo môi trường ảo, bộ cài dùng gói `python3-venv` của Ubuntu. Giữ file `python-env.sh` cùng thư mục với các script.
 
 ```bash
-cd ubuntu
-chmod +x install_basalt_ubuntu.sh start_qwen4.sh ask.sh
-./install_basalt_ubuntu.sh ~/basalt
-cd ~/basalt
+bash ubuntu/download_model.sh ~/basalt
 ```
-Bộ cài tự tải [NVFP4 cho RTX 50](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) (34,4 GB) hoặc [Heretic Q4_K_S-MTP cho RTX 3060/3090](https://huggingface.co/ristiisa/Qwen4-35B-A3B-Heretic-Q4_K_S-Basalt-Ampere) (37,7 GB). Nếu thư mục models đã có file `.basalt` khác rỗng, bộ cài giữ nguyên và bỏ qua tải. Để tự chọn model, dùng `SKIP_MODEL_DOWNLOAD=1 bash install_basalt_ubuntu.sh ~/basalt`.
 
-Nếu đã cài hoặc mạng bị ngắt, chạy lệnh sau từ thư mục `ubuntu` của repo đã cập nhật. File `.part` được tải tiếp và chỉ đổi thành `.basalt` sau khi kiểm tra SHA-256.
+## API
+
+Mở [Basalt UI](http://localhost:8080/), nhập giá trị khóa rồi bấm **Connect**. Chỉ dán giá trị, bỏ tiền tố `Bearer` và phần khai báo biến. Khi đổi cổng, nhớ cập nhật URL.
+
+| Mục | Giá trị mặc định |
+|---|---|
+| OpenAI Base URL | `http://localhost:8080/v1` |
+| Chat Completions | `POST /v1/chat/completions` |
+| Model ID và context | `GET /v1/models` |
+| Anthropic Base URL | `http://localhost:8080` |
+| Anthropic Messages | `POST /v1/messages` |
+
+- **Windows** — `ask.bat` đọc khóa và cổng từ `Start-Qwen4.bat` hoặc `run_qwen.bat` cùng thư mục.
+- **Ubuntu** — `ask.sh` và server dùng chung `~/basalt/.basalt-config`. Khởi động lại server sau khi sửa `MY_API_KEY` hoặc `PORT`.
+- **LAN** — Thay `localhost` bằng IP của server. Khi dùng `ask` từ máy khác, đặt `ASK_URL` thành URL đầy đủ của Chat Completions và đặt `ASK_KEY` trong cùng terminal. Dùng mạng riêng đáng tin cậy vì HTTP không mã hóa khóa hoặc hội thoại.
+
+Ví dụ cho Claude Code trong Bash khi đã đặt `ASK_KEY`. Thay `SERVER_IP` bằng địa chỉ thật.
 
 ```bash
-bash download_model.sh ~/basalt
+export ANTHROPIC_BASE_URL="http://SERVER_IP:8080"
+export ANTHROPIC_AUTH_TOKEN="$ASK_KEY"
+claude
 ```
 
-Khởi động server
-```bash
-bash "$HOME/basalt/start_qwen4.sh"
-```
-Test nhanh từ một cửa sổ terminal khác:
-```bash
-~/basalt/ask.sh "Giải thích ngắn gọn kiến trúc MoE của Qwen4"
-~/basalt/ask.sh --notk "Viết hàm Python sắp xếp nhanh Quicksort"
-```
+## Strata
 
----
+Bộ cài Windows tự tìm Strata Desktop trong `%LOCALAPPDATA%\Programs\Strata` và `%ProgramFiles%\Strata`. Nếu tìm thấy, bộ cài sao lưu lối tắt gốc và thêm Auto Sync Context vào Desktop và Start Menu của tài khoản hiện tại. Các lối tắt tùy chỉnh được giữ nguyên.
 
-## 5. Kết nối qua mạng LAN (Claude Code, OpenWebUI, n8n, LiteLLM, MCP)
+1. Trong Strata, tạo kết nối API tùy chỉnh tên `basalt` hoặc `basalt-5050-ubuntu`. Nhập OpenAI Base URL, khóa và chọn đúng ID model. Launcher không tự tạo kết nối.
+2. Thoát hẳn Strata, kể cả ở khay hệ thống. Mở lại bằng lối tắt **Strata** trên Desktop hoặc Start Menu. Mở trực tiếp file EXE, dùng lối tắt ghim cũ hoặc chỉ bật lại cửa sổ sẽ bỏ qua đồng bộ.
+3. Launcher truy vấn song song các kết nối tên `basalt` hoặc bắt đầu bằng `basalt-`, `basalt_`, `basalt.` hoặc `basalt `. Thời gian chờ mặc định là 4 giây mỗi server. Launcher lấy giới hạn từ `/v1/models` và cập nhật `contextMax` theo ID model. Kết nối mất mạng, sai khóa, không khớp ID hoặc thiếu giới hạn sẽ giữ giá trị cũ.
 
-Khi bật `--host 0.0.0.0`, Basalt bắt buộc sử dụng `--api-key` để bảo vệ kết nối mạng nội bộ. Mặc định trong `Start-Qwen4.bat` và `start_qwen4.sh` đã cấu hình sẵn `MY_API_KEY=CHANGE-ME-BEFORE-LAN-USE` (hãy đổi thành key riêng của bạn).
+Chỉ dùng endpoint đáng tin cậy. Launcher gửi khóa tới endpoint đã cấu hình, không theo chuyển hướng và không sửa ngưỡng compact của Strata.
 
-Khi gọi máy cục bộ, `ask.bat` đọc khóa và cổng từ `Start-Qwen4.bat` hoặc `run_qwen.bat` cùng thư mục. Trên Ubuntu, sửa `MY_API_KEY` trong `~/basalt/.basalt-config` rồi khởi động lại server. Nếu chỉ đặt khóa trong terminal chạy server, hãy đặt `ASK_KEY` trong terminal chạy client. Khi dùng `ASK_URL` trỏ sang máy khác, hãy đặt `ASK_KEY` cho máy đó.
-
-### Mở cổng 8080 trên Windows Firewall (chạy 1 lần với quyền Admin)
-```powershell
-New-NetFirewallRule -DisplayName "Basalt LLM Server (8080)" `
-  -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Private,Domain
-```
-
-### Cấu hình trên ứng dụng Client trong LAN
-- **Chuẩn OpenAI API (OpenWebUI, n8n, LiteLLM, Windsurf, OpenClaw):**
-  - **Base URL:** `http://<IP_LAN_SERVER>:8080/v1`
-  - **API Key:** `CHANGE-ME-BEFORE-LAN-USE`
-- **Chuẩn Anthropic Messages API (Claude Code):**
-  ```bash
-  export ANTHROPIC_BASE_URL="http://<IP_LAN_SERVER>:8080"
-  export ANTHROPIC_AUTH_TOKEN="CHANGE-ME-BEFORE-LAN-USE"
-  claude
-  ```
-
----
-
-## 6. Bảng xử lý sự cố thường gặp (Troubleshooting)
-
-| Triệu chứng / Thông báo lỗi | Nguyên nhân gốc | Cách khắc phục |
-| :--- | :--- | :--- |
-| Thiếu `cublas64_13.dll` hoặc `cudart64_13.dll` khi chạy `basalt.exe` | Máy chưa có CUDA 13 Runtime DLLs cạnh file thực thi | Chạy `Install-Basalt-Windows.ps1` (tự động trích DLL từ pip wheel `nvidia-cublas` vào thư mục `bin\`) |
-| `[server] error: Python 3.12 or newer is required` | Môi trường `(base)` của Conda đang dùng Python 3.10/3.11 | Kích hoạt đúng môi trường Python 3.12: `conda activate basalt` |
-| `ModuleNotFoundError: No module named 'regex'` (ngắt kết nối ở câu hỏi đầu tiên) | Môi trường Python 3.12 mới tạo thiếu thư viện tokenizer/template | Chạy `pip install regex tokenizers jinja2 pillow numpy safetensors tiktoken pyyaml requests` |
-| Tốc độ trên RTX 3090 tụt xuống **~14 tok/s** (thay vì 150–220 tok/s) | Lỗi nghẽn IOPS `FILE_FLAG_NO_BUFFERING` trên Windows khi dùng `--ple-io direct` hoặc ổ cứng chậm | Đặt biến môi trường `set BASALT_PLE_CACHED=1` và chuyển sang `--ple-io ram` (nếu RAM >= 48GB) hoặc đặt model trên SSD NVMe |
-| Lỗi `'utf-8' codec can't decode byte 0xf9` khi gọi từ Windows PowerShell 5.1 | `Invoke-RestMethod` của PS 5.1 gửi chuỗi tiếng Việt theo ANSI thay vì UTF-8 | Sử dụng công cụ `ask.bat` đi kèm trong repo (đã ép mảng byte UTF-8 và chạy streaming) |
-| Server load model thành công nhưng crash ngay khi gửi tin nhắn đầu tiên trên RTX 3090/3060 | Dùng nhầm bản pack `.basalt` nén `hc_fp8` (chỉ dành cho RTX 40/50-series) hoặc tràn VRAM | Trên dòng RTX 30-series (`sm_86`), chỉ dùng pack chuyển từ GGUF (`UD-IQ3_XXS`, `UD-Q3_K_XL`, `Q4_K_S`); nếu tràn VRAM ở 200K context hãy giảm `MAX_CONTEXT` hoặc tắt bớt ứng dụng ăn VRAM nền |
-
-
-## Auto Sync Context cho Strata Desktop trên Windows
-
-Bộ cài Windows tự tìm Strata tại `%LOCALAPPDATA%\Programs\Strata` và `%ProgramFiles%\Strata`. Nếu có, bộ cài sao lưu lối tắt gốc và tích hợp launcher vào Start Menu và Desktop của người dùng hiện tại. Lối tắt tùy chỉnh được giữ nguyên. Chạy bộ cài bằng tài khoản sẽ dùng Strata. Lựa chọn `-SkipStrataIntegration` không gỡ tích hợp đã có.
-
-Nếu chưa cài Strata, Basalt vẫn cài bình thường. Sau khi cài Strata, chạy `.\Install-StrataLauncher.ps1` từ thư mục cài Basalt hoặc chạy lệnh dưới từ thư mục gốc repo. Với đường dẫn tùy chỉnh, thêm `-StrataExe "D:\Apps\Strata\strata-desktop.exe"`.
+Nếu cài Strata sau Basalt hoặc bản cập nhật ghi đè lối tắt, chạy lại lệnh dưới. Có thể thêm `-StrataExe "D:\Apps\Strata\strata-desktop.exe"` nếu cài ở nơi khác.
 
 ```powershell
 .\windows\Install-StrataLauncher.ps1
 ```
 
-Thoát hẳn Strata, kể cả ở khay hệ thống. Mở lại bằng lối tắt **Strata** trên Desktop hoặc Start Menu. Mở trực tiếp file exe, lối tắt ghim cũ hoặc bật lại cửa sổ khi Strata còn chạy sẽ bỏ qua đồng bộ. Nếu cập nhật Strata ghi đè lối tắt, chạy lại lệnh cài launcher.
-
-Bạn cần thêm kết nối Basalt trong Strata một lần. Launcher không tạo provider hoặc sao chép API key từ Basalt. Launcher truy vấn song song các provider tùy chỉnh có tên `basalt` hoặc bắt đầu bằng `basalt-`, `basalt_`, `basalt.` hay `basalt `. Dùng Base URL của API (ví dụ `http://localhost:8080/v1`). Chỉ cấu hình địa chỉ bạn tin cậy. Khóa được gửi tới chính endpoint đó, không theo chuyển hướng. Launcher cập nhật `contextMax` theo ID chính xác của từng model. Khi server offline, từ chối khóa, không trả giới hạn hoặc trả ID khác, giá trị cũ được giữ nguyên. Thời gian chờ mặc định là 4 giây mỗi server. Không thay đổi cấu hình engine hoặc ngưỡng compact của Strata.
-
-Xem trước kết quả mà không sửa cấu hình hoặc mở ứng dụng, xem log lần khởi động gần nhất và khôi phục lối tắt nếu cần:
+Xem trước thay đổi và đọc nhật ký lần mở gần nhất.
 
 ```powershell
 .\windows\Start-Strata.ps1 -CheckOnly
 Get-Content "$env:LOCALAPPDATA\Basalt-Qwen4\StrataLauncher\last-sync.log"
-# Chỉ chạy lệnh dưới khi muốn gỡ tích hợp lối tắt
-.\windows\Install-StrataLauncher.ps1 -Restore
 ```
+
+Để khôi phục lối tắt ban đầu, chạy `.\windows\Install-StrataLauncher.ps1 -Restore`.
+
+## Context mặc định theo VRAM
+
+| VRAM | Windows RTX 30/40 | Windows RTX 50 | Ubuntu RTX 30/50 |
+|---|---:|---:|---:|
+| 4–6 GB | 8192 | 8192 | 8192 |
+| 8–10 GB | 16384 | 32768 | 32768 |
+| 12 GB | 32768 | 32768 | 65536 |
+| 16–20 GB | 65536 | 65536 | 65536 |
+| ≥ 24 GB | 204800 | 204800 | 204800 |
+
+Các mức trên là số token khởi điểm cho một GPU. Máy dưới 8 GB VRAM có thể không nạp được model. Bộ cài chọn `--ple-io direct` khi hệ điều hành báo dưới 46 GiB RAM và `ram` từ ngưỡng đó. Khi đổi kiến trúc GPU, nên cài sang thư mục khác để tránh dùng nhầm binary cũ.
+
+<a id="troubleshooting"></a>
+## Xử lý sự cố
+
+| Triệu chứng | Cách xử lý |
+|---|---|
+| `401`, `403` | Đối chiếu khóa của client với `MY_API_KEY` trên đúng server. Kiểm tra xem `ASK_KEY` có đang ghi đè khóa không. |
+| Không thấy model | Kiểm tra thư mục `models`. Nếu chỉ có file `.part`, chạy lệnh tải tiếp. |
+| Hết VRAM | Giảm `MAX_CONTEXT` trong launcher Windows hoặc chạy `MAX_CONTEXT=16384 bash ~/basalt/start_qwen4.sh`. Trên RTX 30, chọn pack tương thích Ampere. |
+| `k8v4` báo lỗi streaming | Bỏ `--kv-resident` khỏi launcher cũ. |
+| Thiếu DLL CUDA hoặc module Python | Kiểm tra driver, phiên bản Python và môi trường đã cài. Chạy lại bộ cài với khóa cũ để bổ sung phụ thuộc. |
+| `Bad substitution` | Chạy script bằng Bash. |
+| Lỗi dấu tiếng Việt trong PowerShell | Dùng `ask.bat` để gửi nội dung UTF-8. |
+| Đọc model chậm | Đặt model trên SSD NVMe. Nếu đủ RAM, thử `PLE_IO=ram`. |
+
+## Kiểm thử
+
+Các bài thử trong [tests/](tests/) kiểm tra lựa chọn GPU, tải tiếp, xác minh model và tích hợp Strata bằng dữ liệu mô phỏng. Chúng không đo tốc độ sinh token trên GPU thật.

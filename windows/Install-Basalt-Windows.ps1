@@ -13,7 +13,7 @@
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-if ($ModelOnly -and $SkipModelDownload) { throw "Không kết hợp -ModelOnly và -SkipModelDownload." }
+if ($ModelOnly -and $SkipModelDownload) { throw "Khong ket hop -ModelOnly va -SkipModelDownload." }
 
 function Get-BasaltSha256([string]$Path) {
     $Hasher = [Security.Cryptography.SHA256]::Create()
@@ -35,35 +35,35 @@ function Receive-BasaltModel {
         $Existing = Get-ChildItem -LiteralPath $Directory -Filter '*.basalt' -File |
             Where-Object Length -gt 0 | Select-Object -First 1
         if ($Existing) {
-            Write-Host "Đã có model, bỏ qua tải: $($Existing.FullName)"
+            Write-Host "Da co model, bo qua tai: $($Existing.FullName)"
             return
         }
         $Have = if (Test-Path -LiteralPath $Part) { (Get-Item -LiteralPath $Part).Length } else { 0L }
         $Drive = (Get-Item -LiteralPath $Directory).PSDrive
         if ($null -ne $Drive.Free -and $Drive.Free -lt ($Size - $Have)) {
-            throw "Thiếu dung lượng ở $Directory. Cần tải thêm $($Size - $Have) byte."
+            throw "Thieu dung luong o $Directory. Can tai them $($Size - $Have) byte."
         }
         # Native curl failures are handled by the resume loop, including on PowerShell 7.
         $PSNativeCommandUseErrorActionPreference = $false
         for ($Attempt = 1; $Attempt -le 5 -and $Have -lt $Size; $Attempt++) {
-            Write-Host "Tải $Name từ byte $Have/$Size (lần $Attempt/5)"
+            Write-Host "Tai $Name tu byte $Have/$Size (lan $Attempt/5)"
             # Each retry obtains a fresh signed redirect and resumes from the on-disk length.
             & curl.exe -q --fail --location --proto '=https' --connect-timeout 30 --speed-limit 1024 --speed-time 120 --continue-at - --output $Part $Url
             if (Test-Path -LiteralPath $Part) { $Have = (Get-Item -LiteralPath $Part).Length }
             if ($Have -lt $Size -and $Attempt -lt 5) { Start-Sleep -Seconds (3 * $Attempt) }
         }
-        if ($Have -lt $Size) { throw "Tải chưa xong. Chạy lại bộ cài với -ModelOnly và cùng -InstallDir để tiếp tục." }
-        Write-Host "Kiểm tra SHA-256 của $Name..."
+        if ($Have -lt $Size) { throw "Tai chua xong. Chay lai bo cai voi -ModelOnly va cung -InstallDir de tiep tuc." }
+        Write-Host "Kiem tra SHA-256 cua $Name..."
         if ($Have -ne $Size -or (Get-BasaltSha256 $Part) -ne $Sha256) {
             Move-Item -LiteralPath $Part -Destination "$Part.bad.$([guid]::NewGuid())"
-            throw "Sai kích thước hoặc SHA-256. Đã tách file lỗi. Chạy lại -ModelOnly để tải mới."
+            throw "Sai kich thuoc hoac SHA-256. Da tach file loi. Chay lai -ModelOnly de tai moi."
         }
         if ((Test-Path -LiteralPath $Target -PathType Leaf) -and (Get-Item -LiteralPath $Target).Length -eq 0) {
             [IO.File]::Replace($Part, $Target, "$Part.empty.$([guid]::NewGuid())")
         } else {
             [IO.File]::Move($Part, $Target)
         }
-        Write-Host "Đã xác minh và lưu $Target"
+        Write-Host "Da xac minh va luu $Target"
     } finally {
         $Lock.Dispose()
     }
@@ -73,23 +73,23 @@ Write-Host "==========================================================" -Foregro
 Write-Host "   BASALT + QWEN4-35B-A3B ONE-CLICK INSTALLER (WINDOWS)   " -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-# 1. Tạo cấu trúc thư mục
+# 1. Tao cau truc thu muc
 $InstallDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallDir)
 $BinDir   = Join-Path $InstallDir "bin"
 $ModelDir = Join-Path $InstallDir "models"
 
 
-# 2. Kiểm tra điều kiện phần cứng (Pre-flight Checks)
-Write-Host "`n[1/7] Kiểm tra phần cứng GPU, RAM và ổ đĩa..." -ForegroundColor Yellow
+# 2. Kiem tra dieu kien phan cung (Pre-flight Checks)
+Write-Host "`n[1/7] Kiem tra phan cung GPU, RAM va o dia..." -ForegroundColor Yellow
 
 $NvidiaSmi = Get-Command "nvidia-smi.exe" -ErrorAction SilentlyContinue
 if (-not $NvidiaSmi) {
-    Write-Error "Không tìm thấy nvidia-smi! Vui lòng cài đặt NVIDIA Driver (>= 580) trước."
+    Write-Error "Khong tim thay nvidia-smi! Vui long cai dat NVIDIA Driver (>= 580) truoc."
 }
 
 $GpuInfoRaw = & nvidia-smi --query-gpu=name,memory.total,compute_cap,driver_version --format=csv,noheader,nounits | Select-Object -First 1
 $GpuParts   = $GpuInfoRaw -split ","
-if ($GpuParts.Count -ne 4) { throw "Không đọc được GPU từ nvidia-smi." }
+if ($GpuParts.Count -ne 4) { throw "Khong doc duoc GPU tu nvidia-smi." }
 $GpuName    = $GpuParts[0].Trim()
 $VramMB     = [int]($GpuParts[1].Trim())
 $ComputeCap = $GpuParts[2].Trim()
@@ -101,17 +101,17 @@ $DriveRoot  = [System.IO.Path]::GetPathRoot($InstallDir)
 $DriveInfo  = Get-PSDrive -Name $DriveRoot.TrimEnd(":\") -ErrorAction SilentlyContinue
 $FreeDiskGB = if ($DriveInfo) { [math]::Round($DriveInfo.Free / 1GB, 1) } else { 999 }
 
-Write-Host "  - GPU phát hiện : $GpuName ($VramMB MB VRAM | Compute $ComputeCap)" -ForegroundColor Green
-Write-Host "  - RAM hệ thống  : $TotalRamGB GB" -ForegroundColor Green
-Write-Host "  - Ổ đĩa trống   : $FreeDiskGB GB tại $DriveRoot" -ForegroundColor Green
+Write-Host "  - GPU phat hien : $GpuName ($VramMB MB VRAM | Compute $ComputeCap)" -ForegroundColor Green
+Write-Host "  - RAM he thong  : $TotalRamGB GB" -ForegroundColor Green
+Write-Host "  - O dia trong   : $FreeDiskGB GB tai $DriveRoot" -ForegroundColor Green
 
 if (!$SkipModelDownload -and !$ModelOnly -and $FreeDiskGB -lt 38) {
-    Write-Warning "Ổ đĩa $DriveRoot còn trống dưới 38 GB. Hãy đảm bảo bạn đã tải sẵn file .basalt hoặc dọn thêm chỗ trống!"
+    Write-Warning "O dia $DriveRoot con trong duoi 38 GB. Hay dam bao ban da tai san file .basalt hoac don them cho trong!"
 }
 
-if ([int]($GpuParts[3].Trim().Split('.')[0]) -lt 580) { throw "CUDA 13 cần driver NVIDIA R580 trở lên." }
+if ([int]($GpuParts[3].Trim().Split('.')[0]) -lt 580) { throw "CUDA 13 can driver NVIDIA R580 tro len." }
 if (-not [Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
-    throw "Bộ cài này dành cho Windows x64."
+    throw "Bo cai nay danh cho Windows x64."
 }
 switch ($ComputeCap) {
     '8.6' {
@@ -132,16 +132,16 @@ switch ($ComputeCap) {
         $Digest = '7da2e73c36262bec8d7d320eea5ac13eb8257989ff031332bd4975535ab11fbb'
         $Pack = 'Qwen4-35B-A3B-NVFP4.basalt'
     }
-    default { throw "Chưa có binary Windows cho compute capability $ComputeCap." }
+    default { throw "Chua co binary Windows cho compute capability $ComputeCap." }
 }
 $PleIoMode = if ($TotalRamGB -ge 46) { "ram" } else { "direct" }
 $MaxContext = if ($VramMB -ge 22000) { 204800 } elseif ($VramMB -ge 15000) { 65536 } elseif ($VramMB -ge 11000 -or ($ComputeCap -eq '12.0' -and $VramMB -ge 7500)) { 32768 } elseif ($VramMB -ge 7500) { 16384 } else { 8192 }
-if ($VramMB -lt 7500) { Write-Warning "VRAM dưới 8 GB có thể không đủ để nạp model." }
+if ($VramMB -lt 7500) { Write-Warning "VRAM duoi 8 GB co the khong du de nap model." }
 $ProfileTag = "$GpuName / $MaxContext tokens"
 $ReleaseUrl = "https://github.com/$Repo/releases/download/$Tag/basalt-$Tag-windows-x64.zip"
 $Marker = Join-Path $InstallDir '.basalt-compute'
 if ((Test-Path $Marker) -and (Get-Content $Marker -Raw).Trim() -ne $ComputeCap) {
-    throw "Thư mục chứa bản Basalt cho kiến trúc khác. Chọn -InstallDir mới."
+    throw "Thu muc chua ban Basalt cho kien truc khac. Chon -InstallDir moi."
 }
 Write-Host "$Repo $Tag | $ProfileTag | --ple-io $PleIoMode | $Pack"
 if ($ComputeCap -eq '8.6') {
@@ -163,16 +163,16 @@ if ($ModelOnly) {
 }
 New-Item -ItemType Directory -Force -Path $BinDir, $ModelDir | Out-Null
 
-# 3. Kiểm tra Conda & tạo môi trường Python 3.12
-Write-Host "`n[2/7] Thiết lập môi trường Conda Python 3.12 ('$CondaEnvName')..." -ForegroundColor Yellow
+# 3. Kiem tra Conda & tao moi truong Python 3.12
+Write-Host "`n[2/7] Thiet lap moi truong Conda Python 3.12 ('$CondaEnvName')..." -ForegroundColor Yellow
 $CondaCmd = Get-Command "conda" -ErrorAction SilentlyContinue
 if (-not $CondaCmd) {
-    Write-Error "Không tìm thấy lệnh 'conda'. Hãy cài Miniconda3 (winget install -e --id Anaconda.Miniconda3) và chạy 'conda init powershell'."
+    Write-Error "Khong tim thay lenh 'conda'. Hay cai Miniconda3 (winget install -e --id Anaconda.Miniconda3) va chay 'conda init powershell'."
 }
 
 function Invoke-CondaChecked {
     & conda @args
-    if ($LASTEXITCODE -ne 0) { throw "Conda thất bại ($LASTEXITCODE)." }
+    if ($LASTEXITCODE -ne 0) { throw "Conda that bai ($LASTEXITCODE)." }
 }
 $EnvList = (Invoke-CondaChecked env list --json | Out-String | ConvertFrom-Json).envs
 if (-not ($EnvList | Where-Object { (Split-Path $_ -Leaf) -eq $CondaEnvName })) {
@@ -181,11 +181,11 @@ if (-not ($EnvList | Where-Object { (Split-Path $_ -Leaf) -eq $CondaEnvName })) 
 $Python = (Invoke-CondaChecked run -n $CondaEnvName python -c "import sys; print(sys.executable)" | Out-String).Trim()
 function Invoke-EnvPython {
     & $Python @args
-    if ($LASTEXITCODE -ne 0) { throw "Python thất bại ($LASTEXITCODE)." }
+    if ($LASTEXITCODE -ne 0) { throw "Python that bai ($LASTEXITCODE)." }
 }
 Invoke-EnvPython -c "import sys; sys.exit(sys.version_info[:2] < (3,12))"
 
-Write-Host "[3/7] Kiểm tra Basalt Windows x64..."
+Write-Host "[3/7] Kiem tra Basalt Windows x64..."
 $BasaltExe = Join-Path $BinDir 'basalt.exe'
 $Server = Join-Path $InstallDir 'serve\server.py'
 if (!(Test-Path $BasaltExe) -or !(Test-Path $Server)) {
@@ -197,7 +197,7 @@ if (!(Test-Path $BasaltExe) -or !(Test-Path $Server)) {
         Expand-Archive -LiteralPath $Zip -DestinationPath $TempDir.FullName -Force
         $Root = Join-Path $TempDir.FullName "basalt-$Tag-windows-x64"
         foreach ($Required in 'bin\basalt.exe','serve\server.py') {
-            if (!(Test-Path (Join-Path $Root $Required))) { throw "Thiếu $Required trong ZIP." }
+            if (!(Test-Path (Join-Path $Root $Required))) { throw "Thieu $Required trong ZIP." }
         }
         foreach ($Item in 'bin','serve','tools','data','lib','requirements.txt','pyproject.toml','uv.lock','LICENSE','THIRD_PARTY_LICENSES') {
             $Source = Join-Path $Root $Item
@@ -210,10 +210,10 @@ if (!(Test-Path $BasaltExe) -or !(Test-Path $Server)) {
         }
     }
 } elseif (!(Test-Path $Marker)) {
-    Write-Warning "Giữ binary có sẵn. Hãy kiểm tra bản này phù hợp với $Repo hoặc dùng thư mục mới."
+    Write-Warning "Giu binary co san. Hay kiem tra ban nay phu hop voi $Repo hoac dung thu muc moi."
 }
 
-Write-Host "[4/7] Cài phụ thuộc Python và CUDA 13..."
+Write-Host "[4/7] Cai phu thuoc Python va CUDA 13..."
 $Requirements = Join-Path $InstallDir 'requirements.txt'
 if (Test-Path $Requirements) {
     Invoke-EnvPython -m pip install -r $Requirements
@@ -226,15 +226,15 @@ $PySite = (Invoke-EnvPython -c "import sysconfig; print(sysconfig.get_path('pure
 $Dlls = Get-ChildItem -Path (Join-Path $PySite 'nvidia') -Filter '*.dll' -Recurse
 foreach ($Name in 'cudart64_13.dll','cublas64_13.dll','cublasLt64_13.dll') {
     $Dll = $Dlls | Where-Object Name -eq $Name | Select-Object -First 1
-    if (!$Dll) { throw "Thiếu CUDA DLL: $Name" }
+    if (!$Dll) { throw "Thieu CUDA DLL: $Name" }
     $Dest = Join-Path $BinDir $Name
     if (!(Test-Path $Dest) -or (Get-BasaltSha256 $Dest) -ne (Get-BasaltSha256 $Dll.FullName)) {
         Copy-Item -LiteralPath $Dll.FullName -Destination $Dest -Force
     }
 }
 
-# 6. Sinh file Start-Qwen4.bat theo đúng cấu hình máy & mở Firewall (tùy chọn)
-Write-Host "`n[5/7] Tạo script khởi chạy nhanh Start-Qwen4.bat..." -ForegroundColor Yellow
+# 6. Sinh file Start-Qwen4.bat theo dung cau hinh may & mo Firewall (tuy chon)
+Write-Host "`n[5/7] Tao script khoi chay nhanh Start-Qwen4.bat..." -ForegroundColor Yellow
 $StartBatPath = Join-Path $InstallDir "Start-Qwen4.bat"
 $BatContent = @"
 @echo off
@@ -282,44 +282,44 @@ pause
 "@
 [System.IO.File]::WriteAllText($StartBatPath, ($BatContent -replace "`r?`n", "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
 
-# Copy ask.bat sang InstallDir nếu đang chạy từ thư mục repo
+# Copy ask.bat sang InstallDir neu dang chay tu thu muc repo
 $CurrentScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $AskSource = Join-Path $CurrentScriptDir "ask.bat"
 if ((Test-Path $AskSource) -and ($CurrentScriptDir.TrimEnd('\') -ne $InstallDir.TrimEnd('\'))) {
     Copy-Item -Path $AskSource -Destination (Join-Path $InstallDir "ask.bat") -Force
 }
 
-Write-Host "[6/7] Kiểm tra model Qwen4..."
+Write-Host "[6/7] Kiem tra model Qwen4..."
 if (!$SkipModelDownload) {
     Receive-BasaltModel $ModelDir $Pack $ModelUrl $ModelSize $ModelHash
 }
 Write-Host "[7/7] Strata Auto Sync Context"
 if ($SkipStrataIntegration) {
-    Write-Host "Bỏ qua tích hợp Strata. Giữ nguyên các lối tắt hiện có."
+    Write-Host "Bo qua tich hop Strata. Giu nguyen cac loi tat hien co."
 } else {
     try {
         foreach ($File in 'Start-Strata.ps1','Install-StrataLauncher.ps1') {
             $Source = Join-Path $PSScriptRoot $File
             $Destination = Join-Path $InstallDir $File
-            if (!(Test-Path -LiteralPath $Source -PathType Leaf)) { throw "Thiếu $Source" }
+            if (!(Test-Path -LiteralPath $Source -PathType Leaf)) { throw "Thieu $Source" }
             if ([IO.Path]::GetFullPath($Source) -ne [IO.Path]::GetFullPath($Destination)) {
                 Copy-Item -LiteralPath $Source -Destination $Destination -Force
             }
         }
         & (Join-Path $PSScriptRoot 'Install-StrataLauncher.ps1') -IfInstalled
     } catch {
-        Write-Warning "Không thể tích hợp Strata. Basalt vẫn dùng được. Chạy lại Install-StrataLauncher.ps1. $($_.Exception.Message)"
+        Write-Warning "Khong the tich hop Strata. Basalt van dung duoc. Chay lai Install-StrataLauncher.ps1. $($_.Exception.Message)"
     }
 }
 
 if ($OpenFirewall) {
     New-NetFirewallRule -DisplayName "Basalt LLM Server ($Port)" -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Private,Domain -ErrorAction SilentlyContinue | Out-Null
-    Write-Host "  - Đã mở cổng $Port trên Windows Firewall cho mạng LAN." -ForegroundColor Green
+    Write-Host "  - Da mo cong $Port tren Windows Firewall cho mang LAN." -ForegroundColor Green
 }
 
 Write-Host "`n==========================================================" -ForegroundColor Green
-Write-Host " HOÀN TẤT CÀI ĐẶT TẠI: $InstallDir" -ForegroundColor Green
-if ($SkipModelDownload) { Write-Host "Đã bỏ qua tải. Đặt model vào $ModelDir trước khi chạy." }
-Write-Host " 1. Click đúp '$StartBatPath' để chạy Server" -ForegroundColor White
-Write-Host " 2. Test từ CLI: .\ask.bat `"xin chào`"" -ForegroundColor White
+Write-Host " HOAN TAT CAI DAT TAI: $InstallDir" -ForegroundColor Green
+if ($SkipModelDownload) { Write-Host "Da bo qua tai. Dat model vao $ModelDir truoc khi chay." }
+Write-Host " 1. Click dup '$StartBatPath' de chay Server" -ForegroundColor White
+Write-Host " 2. Test tu CLI: .\ask.bat `"xin chao`"" -ForegroundColor White
 Write-Host "==========================================================" -ForegroundColor Green

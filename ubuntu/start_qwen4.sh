@@ -17,7 +17,7 @@ export PATH="${PY_BIN%/*}:$PATH"
 SITE_PKGS=$("$PY_BIN" -c "import site; print(site.getsitepackages()[0])")
 export LD_LIBRARY_PATH="${SITE_PKGS}/nvidia/cu13/lib:${SITE_PKGS}/nvidia/cublas/lib:${SITE_PKGS}/nvidia/cuda_runtime/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
-# Cấu hình mặc định tối ưu cho RTX 5050 (8GB VRAM) trên Ubuntu 24.04
+# Cau hinh mac dinh toi uu cho RTX 5050 (8GB VRAM) tren Ubuntu 24.04
 MY_API_KEY="${MY_API_KEY:-CHANGE-ME-BEFORE-LAN-USE}"
 PORT="${PORT:-8080}"
 MAX_CONTEXT="${MAX_CONTEXT:-32768}"
@@ -25,13 +25,13 @@ PLE_IO="${PLE_IO:-ram}"
 
 MODEL_FILE=$(find "$BASALT_ROOT/models" -maxdepth 2 -type f -size +0c -name "*.basalt" -print -quit)
 if [ -z "$MODEL_FILE" ]; then
-    echo "[LỖI] Không tìm thấy file .basalt nào trong $BASALT_ROOT/models!"
+    echo "[LOI] Khong tim thay file .basalt nao trong $BASALT_ROOT/models!"
     printf '  bash %q %q\n' "$BASALT_ROOT/download_model.sh" "$BASALT_ROOT"
     exit 1
 fi
 
 if [ ! -x "$BASALT_ROOT/bin/basalt" ]; then
-    echo "[LỖI] Không tìm thấy file thực thi $BASALT_ROOT/bin/basalt!"
+    echo "[LOI] Khong tim thay file thuc thi $BASALT_ROOT/bin/basalt!"
     exit 1
 fi
 

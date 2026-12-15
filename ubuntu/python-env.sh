@@ -26,7 +26,7 @@ runtime_python() {
     local root=$1 minor=$2
     select_python "$minor" pass "$root/.venv/bin/python3" "$root/.venv/bin/python" ||
         system_python "$minor" pass || {
-        echo "Cần Python 3.$minor trở lên. Hãy kiểm tra Python hoặc chạy lại bộ cài Ubuntu." >&2
+        echo "Can Python 3.$minor tro len. Hay kiem tra Python hoac chay lai bo cai Ubuntu." >&2
         return 1
     }
 }

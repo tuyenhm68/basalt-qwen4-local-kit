@@ -15,7 +15,7 @@ if (!$Restore) {
     }
     if (!$StrataExe -or !(Test-Path -LiteralPath $StrataExe -PathType Leaf)) {
         if ($IfInstalled) {
-            Write-Host 'Chưa tìm thấy Strata. Sau khi cài Strata, chạy Install-StrataLauncher.ps1 trong thư mục Basalt.'
+            Write-Host 'Chua tim thay Strata. Sau khi cai Strata, chay Install-StrataLauncher.ps1 trong thu muc Basalt.'
             return
         }
         throw 'Strata not found. Specify -StrataExe with the full path to strata-desktop.exe.'

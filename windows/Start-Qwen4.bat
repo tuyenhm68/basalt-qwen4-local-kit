@@ -2,14 +2,14 @@
 title Basalt Qwen4 Server (Windows x64 - LAN)
 set BASALT_PLE_CACHED=1
 
-REM Tự động nhận thư mục gốc (hoặc sửa cứng thành E:\basalt nếu đặt shortcut ở nơi khác)
+REM Tu dong nhan thu muc goc (hoac sua cung thanh E:\basalt neu dat shortcut o noi khac)
 set "BASALT_ROOT=%~dp0"
 if "%BASALT_ROOT:~-1%"=="\" set "BASALT_ROOT=%BASALT_ROOT:~0,-1%"
 if not exist "%BASALT_ROOT%\bin\basalt.exe" (
     if exist "E:\basalt\bin\basalt.exe" set "BASALT_ROOT=E:\basalt"
 )
 
-REM Cấu hình LAN API Key & Context
+REM Cau hinh LAN API Key & Context
 REM Conservative defaults. Use the installer for GPU-specific settings.
 set "MY_API_KEY=CHANGE-ME-BEFORE-LAN-USE"
 set "PORT=8080"

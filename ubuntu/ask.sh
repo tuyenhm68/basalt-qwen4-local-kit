@@ -19,7 +19,7 @@ if [[ ${1:-} == --notk ]]; then
     shift
 fi
 if (( $# == 0 )); then
-    echo 'Cách dùng: ./ask.sh [--notk] "Nội dung câu hỏi"'
+    echo 'Cach dung: ./ask.sh [--notk] "Noi dung cau hoi"'
     exit 1
 fi
 
@@ -45,7 +45,7 @@ api_key = os.environ["ASK_KEY"]
 if not api_key and urllib.parse.urlsplit(url).hostname in ("localhost", "127.0.0.1", "::1"):
     api_key = os.environ["LOCAL_BASALT_KEY"]
 if not api_key:
-    sys.exit("Hãy đặt ASK_KEY cho server từ xa.")
+    sys.exit("Hay dat ASK_KEY cho server tu xa.")
 prompt = os.environ["ASK_PROMPT"]
 reasoning = os.environ["ASK_REASONING"]
 
@@ -111,10 +111,10 @@ try:
                 pass
 except urllib.error.HTTPError as e:
     if e.code in (401, 403):
-        sys.exit(f"HTTP {e.code}: Kiểm tra ASK_KEY và API key của server.")
-    sys.exit(f"Lỗi HTTP {e.code}: {e.reason}")
+        sys.exit(f"HTTP {e.code}: Kiem tra ASK_KEY va API key cua server.")
+    sys.exit(f"Loi HTTP {e.code}: {e.reason}")
 except Exception as e:
-    print(f"\033[91m[Lỗi kết nối] {e}\033[0m", file=sys.stderr)
+    print(f"\033[91m[Loi ket noi] {e}\033[0m", file=sys.stderr)
     sys.exit(1)
 
 if in_think:
@@ -126,5 +126,5 @@ tokens = usage_tok if usage_tok else count
 tps = round(tokens / gen_time, 1) if gen_time > 0.05 else 0.0
 ttft_ms = round(ttft * 1000) if ttft else 0
 
-print(f"\n\n\033[96m--- ~{tokens} tokens | TTFT: {ttft_ms}ms | Tổng: {total:.2f}s | Tốc độ decode: ~{tps} tok/s ---\033[0m")
+print(f"\n\n\033[96m--- ~{tokens} tokens | TTFT: {ttft_ms}ms | Tong: {total:.2f}s | Toc do decode: ~{tps} tok/s ---\033[0m")
 PYEOF
