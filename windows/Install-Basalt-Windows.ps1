@@ -4,23 +4,82 @@
     [int]$Port = 8080,
     [string]$ApiKey = "CHANGE-ME-BEFORE-LAN-USE",
     [switch]$OpenFirewall,
-    [switch]$CheckOnly
+    [switch]$CheckOnly,
+    [switch]$ModelOnly,
+    [switch]$SkipModelDownload
 )
 
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+if ($ModelOnly -and $SkipModelDownload) { throw "Không kết hợp -ModelOnly và -SkipModelDownload." }
+
+function Get-BasaltSha256([string]$Path) {
+    $Hasher = [Security.Cryptography.SHA256]::Create()
+    try {
+        $Stream = [IO.File]::OpenRead($Path)
+        try { return [BitConverter]::ToString($Hasher.ComputeHash($Stream)).Replace('-', '') }
+        finally { $Stream.Dispose() }
+    } finally { $Hasher.Dispose() }
+}
+
+function Receive-BasaltModel {
+    param([string]$Directory, [string]$Name, [string]$Url, [long]$Size, [string]$Sha256)
+    New-Item -ItemType Directory -Force -Path $Directory | Out-Null
+    $Target = Join-Path $Directory $Name
+    $Part = "$Target.part"
+    $LockPath = Join-Path $Directory '.download.lock'
+    $Lock = [IO.File]::Open($LockPath, 'OpenOrCreate', 'ReadWrite', 'None')
+    try {
+        $Existing = Get-ChildItem -LiteralPath $Directory -Filter '*.basalt' -File |
+            Where-Object Length -gt 0 | Select-Object -First 1
+        if ($Existing) {
+            Write-Host "Đã có model, bỏ qua tải: $($Existing.FullName)"
+            return
+        }
+        $Have = if (Test-Path -LiteralPath $Part) { (Get-Item -LiteralPath $Part).Length } else { 0L }
+        $Drive = (Get-Item -LiteralPath $Directory).PSDrive
+        if ($null -ne $Drive.Free -and $Drive.Free -lt ($Size - $Have)) {
+            throw "Thiếu dung lượng ở $Directory. Cần tải thêm $($Size - $Have) byte."
+        }
+        # Native curl failures are handled by the resume loop, including on PowerShell 7.
+        $PSNativeCommandUseErrorActionPreference = $false
+        for ($Attempt = 1; $Attempt -le 5 -and $Have -lt $Size; $Attempt++) {
+            Write-Host "Tải $Name từ byte $Have/$Size (lần $Attempt/5)"
+            # Each retry obtains a fresh signed redirect and resumes from the on-disk length.
+            & curl.exe -q --fail --location --proto '=https' --connect-timeout 30 --speed-limit 1024 --speed-time 120 --continue-at - --output $Part $Url
+            if (Test-Path -LiteralPath $Part) { $Have = (Get-Item -LiteralPath $Part).Length }
+            if ($Have -lt $Size -and $Attempt -lt 5) { Start-Sleep -Seconds (3 * $Attempt) }
+        }
+        if ($Have -lt $Size) { throw "Tải chưa xong. Chạy lại bộ cài với -ModelOnly và cùng -InstallDir để tiếp tục." }
+        Write-Host "Kiểm tra SHA-256 của $Name..."
+        if ($Have -ne $Size -or (Get-BasaltSha256 $Part) -ne $Sha256) {
+            Move-Item -LiteralPath $Part -Destination "$Part.bad.$([guid]::NewGuid())"
+            throw "Sai kích thước hoặc SHA-256. Đã tách file lỗi. Chạy lại -ModelOnly để tải mới."
+        }
+        if ((Test-Path -LiteralPath $Target -PathType Leaf) -and (Get-Item -LiteralPath $Target).Length -eq 0) {
+            [IO.File]::Replace($Part, $Target, "$Part.empty.$([guid]::NewGuid())")
+        } else {
+            [IO.File]::Move($Part, $Target)
+        }
+        Write-Host "Đã xác minh và lưu $Target"
+    } finally {
+        $Lock.Dispose()
+    }
+}
 
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "   BASALT + QWEN4-35B-A3B ONE-CLICK INSTALLER (WINDOWS)   " -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 # 1. Tạo cấu trúc thư mục
+$InstallDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallDir)
 $BinDir   = Join-Path $InstallDir "bin"
 $ModelDir = Join-Path $InstallDir "models"
 
 
 # 2. Kiểm tra điều kiện phần cứng (Pre-flight Checks)
-Write-Host "`n[1/5] Kiểm tra phần cứng GPU, RAM và ổ đĩa..." -ForegroundColor Yellow
+Write-Host "`n[1/6] Kiểm tra phần cứng GPU, RAM và ổ đĩa..." -ForegroundColor Yellow
 
 $NvidiaSmi = Get-Command "nvidia-smi.exe" -ErrorAction SilentlyContinue
 if (-not $NvidiaSmi) {
@@ -45,7 +104,7 @@ Write-Host "  - GPU phát hiện : $GpuName ($VramMB MB VRAM | Compute $ComputeC
 Write-Host "  - RAM hệ thống  : $TotalRamGB GB" -ForegroundColor Green
 Write-Host "  - Ổ đĩa trống   : $FreeDiskGB GB tại $DriveRoot" -ForegroundColor Green
 
-if ($FreeDiskGB -lt 38) {
+if (!$SkipModelDownload -and !$ModelOnly -and $FreeDiskGB -lt 38) {
     Write-Warning "Ổ đĩa $DriveRoot còn trống dưới 38 GB. Hãy đảm bảo bạn đã tải sẵn file .basalt hoặc dọn thêm chỗ trống!"
 }
 
@@ -58,7 +117,7 @@ switch ($ComputeCap) {
         $Repo = 'dunkman/Basalt-Ampere'
         $Tag = 'v0.7.2-ampere.1'
         $Digest = '7b952d7e88fda81b3a2cc8fd3b6a21adf3052f5d067d8b1f0d11f66cadf914c6'
-        $Pack = 'GGUF-converted .basalt (Q4_K_S / IQ3), không dùng NVFP4 hoặc hc_fp8'
+        $Pack = 'Qwen4-35B-A3B-Heretic-Q4_K_S-MTP.basalt'
     }
     '8.9' {
         $Repo = 'KurrynDev13/Basalt-Ada'
@@ -84,11 +143,27 @@ if ((Test-Path $Marker) -and (Get-Content $Marker -Raw).Trim() -ne $ComputeCap) 
     throw "Thư mục chứa bản Basalt cho kiến trúc khác. Chọn -InstallDir mới."
 }
 Write-Host "$Repo $Tag | $ProfileTag | --ple-io $PleIoMode | $Pack"
+if ($ComputeCap -eq '8.6') {
+    $ModelRepo = 'ristiisa/Qwen4-35B-A3B-Heretic-Q4_K_S-Basalt-Ampere'
+    $Revision = '36182ea3e7a3e476d45e1a16188d1d33597fc6a0'
+    $ModelSize = 37683454606L
+    $ModelHash = '63d194d58915ae737c40990048a0cb744afe2abcacd08884dec657e34b39afad'
+} else {
+    $ModelRepo = 'jesdga/Qwen4-35B-A3B-Basalt'
+    $Revision = 'fde27ca96fb02865c677d689a453ae23e826ddfb'
+    $ModelSize = 34384266513L
+    $ModelHash = '09bc931b1a7b8e2544fcc2b9d8c567f72e778fd4b4cbad0d7c21f7a74e3d07c0'
+}
+$ModelUrl = "https://huggingface.co/$ModelRepo/resolve/$Revision/$Pack"
 if ($CheckOnly) { return }
+if ($ModelOnly) {
+    Receive-BasaltModel $ModelDir $Pack $ModelUrl $ModelSize $ModelHash
+    return
+}
 New-Item -ItemType Directory -Force -Path $BinDir, $ModelDir | Out-Null
 
 # 3. Kiểm tra Conda & tạo môi trường Python 3.12
-Write-Host "`n[2/5] Thiết lập môi trường Conda Python 3.12 ('$CondaEnvName')..." -ForegroundColor Yellow
+Write-Host "`n[2/6] Thiết lập môi trường Conda Python 3.12 ('$CondaEnvName')..." -ForegroundColor Yellow
 $CondaCmd = Get-Command "conda" -ErrorAction SilentlyContinue
 if (-not $CondaCmd) {
     Write-Error "Không tìm thấy lệnh 'conda'. Hãy cài Miniconda3 (winget install -e --id Anaconda.Miniconda3) và chạy 'conda init powershell'."
@@ -109,7 +184,7 @@ function Invoke-EnvPython {
 }
 Invoke-EnvPython -c "import sys; sys.exit(sys.version_info[:2] < (3,12))"
 
-Write-Host "[3/5] Kiểm tra Basalt Windows x64..."
+Write-Host "[3/6] Kiểm tra Basalt Windows x64..."
 $BasaltExe = Join-Path $BinDir 'basalt.exe'
 $Server = Join-Path $InstallDir 'serve\server.py'
 if (!(Test-Path $BasaltExe) -or !(Test-Path $Server)) {
@@ -117,7 +192,7 @@ if (!(Test-Path $BasaltExe) -or !(Test-Path $Server)) {
     try {
         $Zip = Join-Path $TempDir.FullName 'basalt.zip'
         Invoke-WebRequest -Uri $ReleaseUrl -OutFile $Zip -UseBasicParsing
-        if ((Get-FileHash $Zip -Algorithm SHA256).Hash -ne $Digest) { throw "ZIP sai SHA-256." }
+        if ((Get-BasaltSha256 $Zip) -ne $Digest) { throw "ZIP sai SHA-256." }
         Expand-Archive -LiteralPath $Zip -DestinationPath $TempDir.FullName -Force
         $Root = Join-Path $TempDir.FullName "basalt-$Tag-windows-x64"
         foreach ($Required in 'bin\basalt.exe','serve\server.py') {
@@ -137,7 +212,7 @@ if (!(Test-Path $BasaltExe) -or !(Test-Path $Server)) {
     Write-Warning "Giữ binary có sẵn. Hãy kiểm tra bản này phù hợp với $Repo hoặc dùng thư mục mới."
 }
 
-Write-Host "[4/5] Cài phụ thuộc Python và CUDA 13..."
+Write-Host "[4/6] Cài phụ thuộc Python và CUDA 13..."
 $Requirements = Join-Path $InstallDir 'requirements.txt'
 if (Test-Path $Requirements) {
     Invoke-EnvPython -m pip install -r $Requirements
@@ -152,13 +227,13 @@ foreach ($Name in 'cudart64_13.dll','cublas64_13.dll','cublasLt64_13.dll') {
     $Dll = $Dlls | Where-Object Name -eq $Name | Select-Object -First 1
     if (!$Dll) { throw "Thiếu CUDA DLL: $Name" }
     $Dest = Join-Path $BinDir $Name
-    if (!(Test-Path $Dest) -or (Get-FileHash $Dest).Hash -ne (Get-FileHash $Dll.FullName).Hash) {
+    if (!(Test-Path $Dest) -or (Get-BasaltSha256 $Dest) -ne (Get-BasaltSha256 $Dll.FullName)) {
         Copy-Item -LiteralPath $Dll.FullName -Destination $Dest -Force
     }
 }
 
 # 6. Sinh file Start-Qwen4.bat theo đúng cấu hình máy & mở Firewall (tùy chọn)
-Write-Host "`n[5/5] Tạo script khởi chạy nhanh Start-Qwen4.bat..." -ForegroundColor Yellow
+Write-Host "`n[5/6] Tạo script khởi chạy nhanh Start-Qwen4.bat..." -ForegroundColor Yellow
 $StartBatPath = Join-Path $InstallDir "Start-Qwen4.bat"
 $BatContent = @"
 @echo off
@@ -177,7 +252,7 @@ cd /d "%BASALT_ROOT%\bin"
 
 set "MODEL_FILE="
 for %%M in ("%BASALT_ROOT%\models\*.basalt") do (
-    if not defined MODEL_FILE set "MODEL_FILE=%%M"
+    if not defined MODEL_FILE if not "%%~zM"=="0" set "MODEL_FILE=%%~fM"
 )
 
 if not defined MODEL_FILE (
@@ -213,6 +288,10 @@ if ((Test-Path $AskSource) -and ($CurrentScriptDir -ne $InstallDir)) {
     Copy-Item -Path $AskSource -Destination (Join-Path $InstallDir "ask.bat") -Force
 }
 
+Write-Host "[6/6] Kiểm tra model Qwen4..."
+if (!$SkipModelDownload) {
+    Receive-BasaltModel $ModelDir $Pack $ModelUrl $ModelSize $ModelHash
+}
 if ($OpenFirewall) {
     New-NetFirewallRule -DisplayName "Basalt LLM Server ($Port)" -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Private,Domain -ErrorAction SilentlyContinue | Out-Null
     Write-Host "  - Đã mở cổng $Port trên Windows Firewall cho mạng LAN." -ForegroundColor Green
@@ -220,7 +299,7 @@ if ($OpenFirewall) {
 
 Write-Host "`n==========================================================" -ForegroundColor Green
 Write-Host " HOÀN TẤT CÀI ĐẶT TẠI: $InstallDir" -ForegroundColor Green
-Write-Host " 1. Đặt $Pack vào $ModelDir" -ForegroundColor White
-Write-Host " 2. Click đúp '$StartBatPath' để chạy Server" -ForegroundColor White
-Write-Host " 3. Test từ CLI: .\ask.bat `"xin chào`"" -ForegroundColor White
+if ($SkipModelDownload) { Write-Host "Đã bỏ qua tải. Đặt model vào $ModelDir trước khi chạy." }
+Write-Host " 1. Click đúp '$StartBatPath' để chạy Server" -ForegroundColor White
+Write-Host " 2. Test từ CLI: .\ask.bat `"xin chào`"" -ForegroundColor White
 Write-Host "==========================================================" -ForegroundColor Green

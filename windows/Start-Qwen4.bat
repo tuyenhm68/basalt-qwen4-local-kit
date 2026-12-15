@@ -29,7 +29,7 @@ cd /d "%BASALT_ROOT%\bin"
 
 set "MODEL_FILE="
 for %%M in ("%BASALT_ROOT%\models\*.basalt") do (
-    if not defined MODEL_FILE set "MODEL_FILE=%%M"
+    if not defined MODEL_FILE if not "%%~zM"=="0" set "MODEL_FILE=%%~fM"
 )
 
 if not defined MODEL_FILE (

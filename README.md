@@ -100,8 +100,17 @@ Script sẽ tự động:
 4. Tự động tải gói wheel CUDA 13 (`nvidia-cublas`, `nvidia-cuda-runtime`) và trích xuất các file `cublas64_13.dll`, `cublasLt64_13.dll`, `cudart64_13.dll` đặt thẳng vào `E:\basalt\bin\` (không cần cài bộ CUDA Toolkit nặng hàng chục GB).
 5. Tạo `Start-Qwen4.bat` trong thư mục cài đặt theo VRAM thực tế.
 
-**Bước 2: Đặt file model `.basalt`**
-Đặt một file model theo bảng GPU ở mục 2 vào thư mục `E:\basalt\models\`.
+6. Tải model từ Hugging Face vào `models` và kiểm tra SHA-256 trước khi đổi tên file `.part` thành `.basalt`. RTX 30 dùng Heretic Q4_K_S-MTP (37,7 GB). RTX 40 và 50 dùng NVFP4 (34,4 GB).
+
+**Bước 2. Máy đã cài hoặc cần tải tiếp**
+
+Nếu đã có file `.basalt` khác rỗng ngay trong `models`, bộ cài giữ nguyên và bỏ qua tải, không kiểm tra lại nội dung model riêng. Nếu mạng gián đoạn, bộ cài thử tối đa 5 lần. Giữ file `.part` và chạy từ thư mục chứa script với cùng đường dẫn cài đặt để tiếp tục mà không thay đổi Conda, launcher hay API key.
+
+```powershell
+.\Install-Basalt-Windows.ps1 -InstallDir "E:\basalt" -ModelOnly
+```
+
+Để tự chọn model khi cài mới, thêm `-SkipModelDownload`. Để xem trước model theo GPU, dùng `-CheckOnly`.
 
 **Bước 3: Khởi động Server & Test**
 - Click đúp **`Start-Qwen4.bat`** để mở Server ở cổng `8080` (tích hợp sẵn Web UI tại `http://localhost:8080`).

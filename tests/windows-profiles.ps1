@@ -21,6 +21,8 @@ foreach ($case in @(
     $row = "GeForce RTX $gpu, $memory, $cc, 590.00"
     $output = & $installer -CheckOnly -InstallDir $PSScriptRoot 6>&1 3>&1 | Out-String
     if ($output -notmatch $repo -or $output -notmatch "$ctx tokens" -or $output -notmatch 'ple-io direct') { throw $output }
+    $pack = if ($cc -eq '8.6') { 'Heretic-Q4_K_S-MTP.basalt' } else { 'Qwen4-35B-A3B-NVFP4.basalt' }
+    if (!$output.Contains($pack)) { throw "Wrong pack on RTX $gpu" }
     Write-Output "PASS RTX $gpu"
 }
 foreach ($row in 'RTX 5050, 8192, 12.0, 570.01','Unknown, 8192, 7.5, 590.00') {
