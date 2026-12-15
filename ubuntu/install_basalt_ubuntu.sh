@@ -50,20 +50,31 @@ fi
 
 echo "  - Cấu hình chọn : Max Context=${MAX_CONTEXT} | --ple-io ${PLE_IO}"
 
-echo -e "\n[2/5] Cài đặt gói phụ thuộc hệ thống & Python 3.12..."
-if ! command -v curl >/dev/null || ! python3.12 -c 'import ensurepip, venv' 2>/dev/null; then
-    sudo apt-get update
-    sudo apt-get install -y python3.12 python3.12-venv python3-pip curl wget unzip
-fi
-
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/python-env.sh"
+echo "[2/5] Kiểm tra Python 3.12+ và venv..."
 VENV_DIR="$INSTALL_DIR/.venv"
-if [ ! -x "$VENV_DIR/bin/pip" ]; then
-    python3.12 -m venv "$VENV_DIR"
+venv_ready() {
+    select_python 12 'import pip' "$VENV_DIR/bin/python3" "$VENV_DIR/bin/python"
+}
+find_base() {
+    select_python 12 'import ensurepip, venv' python3.12 python3 python
+}
+if ! command -v curl >/dev/null || { ! venv_ready && ! find_base; }; then
+    elevate=()
+    if (( EUID != 0 )); then elevate=(sudo); fi
+    "${elevate[@]}" apt-get update
+    "${elevate[@]}" apt-get install -y python3.12 python3.12-venv curl
+fi
+if ! venv_ready; then
+    find_base || { echo "Cần Python 3.12+ kèm venv và ensurepip." >&2; exit 1; }
+    "$PY_BIN" -m venv "$VENV_DIR"
+    venv_ready || { echo "Không khởi tạo được pip trong $VENV_DIR." >&2; exit 1; }
 fi
 
 echo -e "\n[3/5] Cài đặt thư viện Python & CUDA 13 Runtime Wheels..."
-"$VENV_DIR/bin/pip" install --upgrade pip
-"$VENV_DIR/bin/pip" install 'nvidia-cuda-runtime>=13,<14' 'nvidia-cublas>=13,<14'
+"$PY_BIN" -m pip install --upgrade pip
+"$PY_BIN" -m pip install 'nvidia-cuda-runtime>=13,<14' 'nvidia-cublas>=13,<14'
 
 echo "[4/5] Kiểm tra Basalt Linux x64..."
 if [[ ! -f "$INSTALL_DIR/bin/basalt" || ! -f "$INSTALL_DIR/serve/server.py" ]]; then
@@ -92,11 +103,10 @@ if [[ ! -f "$INSTALL_DIR/bin/basalt" || ! -f "$INSTALL_DIR/serve/server.py" ]]; 
     if [[ -f "$root/basalt" ]]; then cp "$root/basalt" "$INSTALL_DIR/bin/"; fi
 fi
 chmod +x "$INSTALL_DIR/bin/basalt"
-"$VENV_DIR/bin/pip" install -r "$INSTALL_DIR/requirements.txt"
+"$PY_BIN" -m pip install -r "$INSTALL_DIR/requirements.txt"
 
 echo "[5/5] Cài script khởi động..."
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-for file in ask.sh start_qwen4.sh; do
+for file in python-env.sh ask.sh start_qwen4.sh; do
     if [[ ! "$SCRIPT_DIR/$file" -ef "$INSTALL_DIR/$file" ]]; then
         install -m 755 "$SCRIPT_DIR/$file" "$INSTALL_DIR/$file"
     else

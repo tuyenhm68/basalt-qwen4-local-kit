@@ -19,7 +19,9 @@ export ASK_REASONING="$REASONING"
 export ASK_URL="${ASK_URL:-http://localhost:${PORT:-8080}/v1/chat/completions}"
 export ASK_KEY="${ASK_KEY:-${MY_API_KEY:-CHANGE-ME-BEFORE-LAN-USE}}"
 
-python3 - <<'PYEOF'
+source "$ROOT/python-env.sh"
+runtime_python "$ROOT" 8
+"$PY_BIN" - <<'PYEOF'
 import json
 import os
 import sys

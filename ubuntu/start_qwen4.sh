@@ -7,12 +7,11 @@ if [ ! -x "$BASALT_ROOT/bin/basalt" ] && [ -x "$HOME/basalt/bin/basalt" ]; then
 fi
 
 if [[ -f "$BASALT_ROOT/.basalt-config" ]]; then source "$BASALT_ROOT/.basalt-config"; fi
-VENV_DIR="$BASALT_ROOT/.venv"
-if [ -d "$VENV_DIR" ]; then
-    export PATH="$VENV_DIR/bin:$PATH"
-    SITE_PKGS=$("$VENV_DIR/bin/python" -c "import site; print(site.getsitepackages()[0])")
-    export LD_LIBRARY_PATH="${SITE_PKGS}/nvidia/cu13/lib:${SITE_PKGS}/nvidia/cublas/lib:${SITE_PKGS}/nvidia/cuda_runtime/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-fi
+source "$(dirname "${BASH_SOURCE[0]}")/python-env.sh"
+runtime_python "$BASALT_ROOT" 12
+export PATH="${PY_BIN%/*}:$PATH"
+SITE_PKGS=$("$PY_BIN" -c "import site; print(site.getsitepackages()[0])")
+export LD_LIBRARY_PATH="${SITE_PKGS}/nvidia/cu13/lib:${SITE_PKGS}/nvidia/cublas/lib:${SITE_PKGS}/nvidia/cuda_runtime/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 # Cấu hình mặc định tối ưu cho RTX 5050 (8GB VRAM) trên Ubuntu 24.04
 MY_API_KEY="${MY_API_KEY:-CHANGE-ME-BEFORE-LAN-USE}"
@@ -39,7 +38,7 @@ echo "LAN Access  : http://0.0.0.0:$PORT (API Key enabled)"
 echo ""
 
 cd "$BASALT_ROOT"
-exec "$BASALT_ROOT/bin/basalt" serve "$MODEL_FILE" \
+exec "$BASALT_ROOT/bin/basalt" serve "$MODEL_FILE" --python "$PY_BIN" \
   --host 0.0.0.0 \
   --port "$PORT" \
   --api-key "$MY_API_KEY" \
