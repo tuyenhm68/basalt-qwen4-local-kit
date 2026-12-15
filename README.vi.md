@@ -4,7 +4,7 @@
 
 Bộ cài này chạy Qwen4-35B-A3B trên máy có GPU NVIDIA. Bộ cài chọn bản Basalt và model theo GPU đầu tiên mà `nvidia-smi` liệt kê, sau đó tạo lệnh khởi động theo dung lượng VRAM. Bạn có thể dùng giao diện web, hỏi đáp từ terminal hoặc kết nối ứng dụng qua API.
 
-[Windows](#windows) · [Ubuntu](#ubuntu) · [API](#api) · [Xử lý sự cố](#troubleshooting)
+[Windows](#windows) · [Ubuntu](#ubuntu) · [Auto Update](#update) · [API](#api) · [Xử lý sự cố](#troubleshooting)
 
 ## Trước khi cài
 
@@ -105,6 +105,49 @@ Cả hai bộ cài thử tối đa 5 lần. Giữ file `.part` và chạy lệnh
 ```bash
 bash ubuntu/download_model.sh ~/basalt
 ```
+
+<a id="update"></a>
+## Auto Update
+
+Chạy trình cập nhật khi muốn kiểm tra GitHub Releases. Công cụ chọn bản x64 ổn định mới nhất cho GPU đầu tiên trong `nvidia-smi`. Công cụ không đặt lịch chạy nền, không cập nhật repo Git và không tải model.
+
+**1. Kiểm tra khi server vẫn đang chạy.** Từ thư mục gốc repo, chạy lệnh theo hệ điều hành. Máy đã cài Basalt không cần cài lại.
+
+```powershell
+.\windows\Update-Basalt-Windows.ps1 -InstallDir "E:\basalt" -CheckOnly
+```
+
+```bash
+bash ubuntu/update_basalt_ubuntu.sh ~/basalt --check-only
+```
+
+**2. Cập nhật.** Dừng Basalt bằng Ctrl+C trong terminal chạy server. Chạy một trong hai lệnh sau, rồi mở lại bằng launcher thường dùng và gửi câu hỏi thử. Không khởi động server khi công cụ đang thay file.
+
+```powershell
+.\windows\Update-Basalt-Windows.ps1 -InstallDir "E:\basalt"
+```
+
+```bash
+bash ubuntu/update_basalt_ubuntu.sh ~/basalt
+```
+
+**3. Quay lại bản trước nếu cần.** Dừng Basalt trước. Các lệnh sau khôi phục bản cài đã sao lưu gần nhất mà không cần kết nối GitHub. Cũng dùng cách này nếu quá trình thay file bị ngắt giữa chừng.
+
+```powershell
+.\windows\Update-Basalt-Windows.ps1 -InstallDir "E:\basalt" -Rollback
+```
+
+```bash
+bash ubuntu/update_basalt_ubuntu.sh ~/basalt --rollback
+```
+
+### Phạm vi cập nhật
+
+- Công cụ so sánh phiên bản và SHA-256. Nếu nhận diện được máy đang dùng đúng bản mới nhất, công cụ bỏ qua tải gói. Bản cũ chưa có thông tin nhận diện có thể cần tải gói để đối chiếu. Nếu thiếu hoặc sai SHA-256, công cụ dừng cập nhật.
+- Công cụ chuẩn bị engine, server, công cụ, dữ liệu và tài liệu trong thư mục tạm, cài thư viện Python riêng cho bản mới và kiểm tra phiên bản cùng các cờ trong launcher qua phần trợ giúp. Nếu kiểm tra sau cập nhật thất bại, công cụ tự khôi phục bản cũ. Các kiểm tra này không chạy suy luận.
+- Model, API key, launcher, context, Conda và môi trường ảo Ubuntu được giữ nguyên. Bản sao lưu trong `.basalt-updates/` chiếm dung lượng ổ đĩa. Lệnh rollback chỉ dùng bản sao lưu gần nhất. Giữ bản sao này đến khi đã kiểm thử bản mới.
+- Trên Linux, dùng Ubuntu 24.04 x86-64 với CUDA Runtime 13 và cuBLAS do bộ cài cung cấp. Binary Ampere v0.7.2-ampere.1 cần glibc 2.38 trở lên. Nếu gặp lỗi thiếu thư viện, hãy kiểm tra môi trường trước khi cập nhật lại.
+- Cần Python 3.12 trở lên và curl. Windows lấy đường dẫn Python từ launcher đã tạo hoặc dùng Conda. Có thể chỉ định `-CondaEnvName` hoặc `-PythonPath`. Ubuntu ưu tiên `.venv` của bản cài. Khi chạy từ repo, giữ `basalt_update.py` ở thư mục gốc. Bản cài mới từ repo đầy đủ có sẵn bản sao trình cập nhật.
 
 ## API
 

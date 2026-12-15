@@ -289,6 +289,18 @@ if ((Test-Path $AskSource) -and ($CurrentScriptDir.TrimEnd('\') -ne $InstallDir.
     Copy-Item -Path $AskSource -Destination (Join-Path $InstallDir "ask.bat") -Force
 }
 
+# Include the updater when installing from a complete checkout.
+$UpdateCore = Join-Path $PSScriptRoot '..\basalt_update.py'
+$UpdateScript = Join-Path $PSScriptRoot 'Update-Basalt-Windows.ps1'
+if ((Test-Path -LiteralPath $UpdateCore) -and (Test-Path -LiteralPath $UpdateScript)) {
+    foreach ($Source in $UpdateCore,$UpdateScript) {
+        $Destination = Join-Path $InstallDir (Split-Path $Source -Leaf)
+        if ([IO.Path]::GetFullPath($Source) -ne [IO.Path]::GetFullPath($Destination)) {
+            Copy-Item -LiteralPath $Source -Destination $Destination -Force
+        }
+    }
+}
+
 Write-Host "[6/7] Kiem tra model Qwen4..."
 if (!$SkipModelDownload) {
     Receive-BasaltModel $ModelDir $Pack $ModelUrl $ModelSize $ModelHash

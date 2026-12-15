@@ -4,7 +4,7 @@
 
 Run Qwen4-35B-A3B locally on an NVIDIA GPU. The installer picks the Basalt build and model for the first GPU listed by `nvidia-smi`, then configures the launcher for its VRAM. Use the web dashboard, chat from a terminal, or connect an API client.
 
-[Windows](#windows) · [Ubuntu](#ubuntu) · [API](#api) · [Troubleshooting](#troubleshooting)
+[Windows](#windows) · [Ubuntu](#ubuntu) · [Auto Update](#update) · [API](#api) · [Troubleshooting](#troubleshooting)
 
 ## Before you install
 
@@ -105,6 +105,49 @@ Both installers make up to five attempts. Keep the `.part` file and run the matc
 ```bash
 bash ubuntu/download_model.sh ~/basalt
 ```
+
+<a id="update"></a>
+## Auto Update
+
+Run the updater when you want to check GitHub Releases. It selects the latest stable x64 build for the first GPU reported by `nvidia-smi`. It does not schedule background jobs, update this Git checkout, or download a model.
+
+**1. Check while the server is running.** Run the command for your OS from the repository root. Existing installations work without reinstalling Basalt.
+
+```powershell
+.\windows\Update-Basalt-Windows.ps1 -InstallDir "E:\basalt" -CheckOnly
+```
+
+```bash
+bash ubuntu/update_basalt_ubuntu.sh ~/basalt --check-only
+```
+
+**2. Apply an update.** Stop Basalt with Ctrl+C in its terminal. Run one of the commands below, then restart with your usual launcher and test a prompt. Do not start the server while files are being replaced.
+
+```powershell
+.\windows\Update-Basalt-Windows.ps1 -InstallDir "E:\basalt"
+```
+
+```bash
+bash ubuntu/update_basalt_ubuntu.sh ~/basalt
+```
+
+**3. Roll back if needed.** Stop Basalt first. These commands restore the last saved installation without contacting GitHub. Use this option after an interrupted file replacement as well.
+
+```powershell
+.\windows\Update-Basalt-Windows.ps1 -InstallDir "E:\basalt" -Rollback
+```
+
+```bash
+bash ubuntu/update_basalt_ubuntu.sh ~/basalt --rollback
+```
+
+### What changes
+
+- The updater compares the release tag and SHA-256 metadata. Known current releases skip the archive download. Older untracked builds may need a one-time archive comparison. A missing or incorrect GitHub digest stops the update.
+- The updater stages the engine, server, tools, data and documentation, installs Python wheels into the staged tools directory, and checks the version and help output against launcher flags. A failed post-install check triggers automatic restoration. The checks do not run inference.
+- Models, API keys, launchers, context settings, Conda and the Ubuntu virtual environment stay in place. Backups under `.basalt-updates/` consume disk space. Only the most recent backup is available through the rollback command. Keep it until you have tested the new version.
+- On Linux, use Ubuntu 24.04 x86-64 with the CUDA 13 runtime and cuBLAS installed by this kit. The Ampere v0.7.2-ampere.1 binary needs glibc 2.38 or later. If the loader reports missing libraries, repair the runtime before retrying.
+- Use Python 3.12+ and curl. Windows reads the Python path from the generated launcher or falls back to Conda. Override with `-CondaEnvName` or `-PythonPath`. Ubuntu prefers the installed `.venv`. Keep `basalt_update.py` at the repository root when running from source. New installations from a complete checkout include a copy of the updater.
 
 ## API
 

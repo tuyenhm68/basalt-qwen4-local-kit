@@ -144,6 +144,14 @@ for file in download_model.sh python-env.sh ask.sh start_qwen4.sh; do
         chmod +x "$INSTALL_DIR/$file"
     fi
 done
+if [[ -f "$SCRIPT_DIR/../basalt_update.py" && -f "$SCRIPT_DIR/update_basalt_ubuntu.sh" ]]; then
+    if [[ ! "$SCRIPT_DIR/../basalt_update.py" -ef "$INSTALL_DIR/basalt_update.py" ]]; then
+        install -m 644 "$SCRIPT_DIR/../basalt_update.py" "$INSTALL_DIR/basalt_update.py"
+    fi
+    if [[ ! "$SCRIPT_DIR/update_basalt_ubuntu.sh" -ef "$INSTALL_DIR/update_basalt_ubuntu.sh" ]]; then
+        install -m 755 "$SCRIPT_DIR/update_basalt_ubuntu.sh" "$INSTALL_DIR/update_basalt_ubuntu.sh"
+    fi
+fi
 umask 077
 config="$INSTALL_DIR/.basalt-config"
 {
