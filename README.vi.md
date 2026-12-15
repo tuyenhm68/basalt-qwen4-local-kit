@@ -31,7 +31,9 @@ cd basalt-qwen4-local-kit
 
 1. Nếu tải bản ZIP, hãy giải nén toàn bộ trước khi chạy.
 2. Nhấp đúp `install.bat` ở thư mục gốc repo. Chấp thuận yêu cầu của Windows nếu bạn tin cậy bộ cài. Giữ cửa sổ mở trong lúc tải model.
-3. Khi cài xong, mở `%USERPROFILE%\basalt` và nhấp đúp `Start-Qwen4.bat` để chạy server.
+3. Khi cài xong, nhấp đúp `Start-Qwen4.bat` ngay bên cạnh `install.bat` để chạy server.
+
+Thư mục chứa `install.bat` cũng là thư mục cài Basalt. Hãy giải nén repo vào ổ đĩa còn đủ chỗ và giữ lại thư mục này sau khi cài. Model nằm trong `.\models`. Nếu đã cài ở nơi khác, dùng `-InstallDir "$HOME\basalt"` khi cập nhật hoặc tải model để tiếp tục dùng bản cũ. Bộ cài không tự di chuyển dữ liệu.
 
 Bộ cài tạo khóa API ngẫu nhiên cho bản cài mới và dùng lại khóa hiện có khi cài lại. Bạn có thể xem `MY_API_KEY` trong `Start-Qwen4.bat`. Hãy giữ bí mật khóa này.
 
@@ -61,8 +63,8 @@ Sau khi cài, mở lại CMD hoặc PowerShell và kiểm tra bằng `conda --ve
 |---|---|
 | `-CheckOnly` | Xem GPU, context, model và thành phần còn thiếu mà không tải hay cài đặt. |
 | `-ModelOnly` | Chỉ tải hoặc tải tiếp model, giữ nguyên môi trường và launcher. |
-| `-InstallDir` | Mặc định là `$HOME\basalt`. |
-| `-SkipModelDownload` | Dùng model riêng. Đặt file `.basalt` trong `$HOME\basalt\models`. |
+| `-InstallDir` | Mặc định là thư mục gốc repo. |
+| `-SkipModelDownload` | Dùng model riêng. Đặt file `.basalt` trong `.\models`. |
 | `-Port 8080` | Chọn cổng HTTP. |
 | `-OpenFirewall` | Mở cổng TCP trên mạng Private và Domain. Cần quyền quản trị. |
 
@@ -71,14 +73,14 @@ Sau khi cài, mở lại CMD hoặc PowerShell và kiểm tra bằng `conda --ve
 Launcher Windows mặc định bật nhận ảnh bằng `--vision dynamic`. Nếu model riêng của bạn thiếu `vision/mmproj`, hãy bỏ `--vision dynamic` khỏi launcher.
 
 ```powershell
-& "$HOME\basalt\Start-Qwen4.bat"
+& ".\Start-Qwen4.bat"
 ```
 
 Giữ cửa sổ server mở. Trong cửa sổ PowerShell thứ hai, thử hỏi bằng tiếng Việt. Dùng `--notk` để tắt suy luận.
 
 ```powershell
-& "$HOME\basalt\ask.bat" "Xin chao"
-& "$HOME\basalt\ask.bat" --notk "Giai thich MoE trong mot cau"
+& ".\ask.bat" "Xin chao"
+& ".\ask.bat" --notk "Giai thich MoE trong mot cau"
 ```
 
 ## Ubuntu
@@ -114,7 +116,7 @@ bash ~/basalt/ask.sh --notk "Giai thich MoE trong mot cau"
 Cả hai bộ cài thử tối đa 5 lần. Giữ file `.part` và chạy lệnh tương ứng bên dưới từ repo với đúng thư mục cài ban đầu. File chỉ được đổi sang `.basalt` sau khi khớp kích thước và SHA-256. Nếu thư mục `models` đã có file `.basalt` khác rỗng, bộ cài bỏ qua tải và không xác minh lại file đó.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -ModelOnly
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt-Windows.ps1 -ModelOnly
 ```
 
 ```bash
@@ -133,7 +135,7 @@ Máy đã cài cần launcher mới và `basalt_update.py`. Với Ubuntu cài �
 **1. Kiểm tra khi server vẫn đang chạy.** Từ thư mục gốc repo, chạy lệnh theo hệ điều hành. Máy đã cài Basalt không cần cài lại.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -CheckOnly
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -CheckOnly
 ```
 
 ```bash
@@ -143,7 +145,7 @@ bash ubuntu/update_basalt_ubuntu.sh ~/basalt --check-only
 **2. Cập nhật.** Dừng Basalt bằng Ctrl+C trong terminal chạy server. Chạy một trong hai lệnh sau, rồi mở lại bằng launcher thường dùng và gửi câu hỏi thử. Không khởi động server khi công cụ đang thay file.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1
 ```
 
 ```bash
@@ -153,7 +155,7 @@ bash ubuntu/update_basalt_ubuntu.sh ~/basalt
 **3. Quay lại bản trước nếu cần.** Dừng Basalt trước. Các lệnh sau khôi phục bản cài đã sao lưu gần nhất mà không cần kết nối GitHub. Cũng dùng cách này nếu quá trình thay file bị ngắt giữa chừng.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -Rollback
 ```
 
 ```bash

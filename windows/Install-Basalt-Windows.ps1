@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$InstallDir = (Join-Path $HOME 'basalt'),
+    [string]$InstallDir = (Split-Path -Parent $PSScriptRoot),
     [string]$CondaEnvName = "basalt",
     [int]$Port = 8080,
     [string]$ApiKey,
@@ -161,6 +161,7 @@ function Initialize-BasaltPrerequisites([switch]$Preview) {
 }
 
 $InstallDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallDir)
+Write-Host "Thu muc cai dat: $InstallDir"
 $BinDir   = Join-Path $InstallDir "bin"
 $ModelDir = Join-Path $InstallDir "models"
 

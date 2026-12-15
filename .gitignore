@@ -26,3 +26,23 @@ models/.download.lock
 .basalt-updates/
 .basalt-release.json
 .basalt-compute
+
+# Windows runtime and generated launchers in the repository root
+/Start-Qwen4.bat
+/run_qwen.bat
+/*.bat.*bak
+/ask.bat
+/Find-Conda.ps1
+/Update-Basalt-Windows.ps1
+/Install-StrataLauncher.ps1
+/Start-Strata.ps1
+/models/
+/serve/
+/tools/
+/data/
+/lib/
+/requirements.txt
+/pyproject.toml
+/uv.lock
+/LICENSE
+/THIRD_PARTY_LICENSES

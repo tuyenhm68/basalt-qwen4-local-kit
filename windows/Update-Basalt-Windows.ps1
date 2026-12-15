@@ -8,7 +8,11 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if (!$InstallDir) {
-    $InstallDir = if (Test-Path (Join-Path $PSScriptRoot 'bin\basalt.exe')) { $PSScriptRoot } else { Join-Path $HOME 'basalt' }
+    $InstallDir = if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'basalt_update.py')) {
+        $PSScriptRoot
+    } else {
+        Split-Path -Parent $PSScriptRoot
+    }
 }
 $InstallDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallDir)
 if ($CheckOnly -and $Rollback) { throw 'Choose -CheckOnly or -Rollback.' }

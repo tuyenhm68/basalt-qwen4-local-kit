@@ -31,7 +31,9 @@ cd basalt-qwen4-local-kit
 
 1. If you downloaded a ZIP file, extract the entire archive first.
 2. Double-click `install.bat` at the repository root. Approve Windows prompts if you trust the installer. Keep the window open while the model downloads.
-3. When installation finishes, open `%USERPROFILE%\basalt` and double-click `Start-Qwen4.bat` to start the server.
+3. When installation finishes, double-click `Start-Qwen4.bat` next to `install.bat` to start the server.
+
+Basalt installs in the folder containing `install.bat`. Extract the repository to a drive with enough free space and keep this folder after installation. Models are stored in `.\models`. For an existing installation elsewhere, pass `-InstallDir "$HOME\basalt"` when updating or downloading models to keep using that installation. Existing files are not moved automatically.
 
 The installer generates a random API key for new installations and reuses the existing key on reinstall. You can find `MY_API_KEY` in `Start-Qwen4.bat`. Keep this key private.
 
@@ -61,8 +63,8 @@ After installation, reopen CMD or PowerShell and check `conda --version` and `co
 |---|---|
 | `-CheckOnly` | Preview GPU, context, model and missing prerequisites without downloading or installing anything. |
 | `-ModelOnly` | Download or resume the model without changing the environment or launcher. |
-| `-InstallDir` | Defaults to `$HOME\basalt`. |
-| `-SkipModelDownload` | Supply your own `.basalt` file in `$HOME\basalt\models`. |
+| `-InstallDir` | Defaults to the repository root. |
+| `-SkipModelDownload` | Supply your own `.basalt` file in `.\models`. |
 | `-Port 8080` | Set the HTTP port. |
 | `-OpenFirewall` | Open the TCP port on Private and Domain networks. Requires administrator rights. |
 
@@ -71,14 +73,14 @@ After installation, reopen CMD or PowerShell and check `conda --version` and `co
 Windows launchers enable image input by default with `--vision dynamic`. If your custom model lacks `vision/mmproj`, remove `--vision dynamic` from the launcher.
 
 ```powershell
-& "$HOME\basalt\Start-Qwen4.bat"
+& ".\Start-Qwen4.bat"
 ```
 
 Leave the server running. In a second PowerShell window, send a test message. Use `--notk` to turn off reasoning.
 
 ```powershell
-& "$HOME\basalt\ask.bat" "Hello"
-& "$HOME\basalt\ask.bat" --notk "Explain MoE in one sentence"
+& ".\ask.bat" "Hello"
+& ".\ask.bat" --notk "Explain MoE in one sentence"
 ```
 
 ## Ubuntu
@@ -114,7 +116,7 @@ bash ~/basalt/ask.sh --notk "Explain MoE in one sentence"
 Both installers make up to five attempts. Keep the `.part` file and run the matching command below from the repository using the original installation path. The file becomes a `.basalt` model only after size and SHA-256 verification. If the `models` folder already contains a nonempty `.basalt` file, the installer skips the download without revalidating that file.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -ModelOnly
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt-Windows.ps1 -ModelOnly
 ```
 
 ```bash
@@ -133,7 +135,7 @@ Existing installations need the updated launcher and `basalt_update.py`. On Ubun
 **1. Check while the server is running.** Run the command for your OS from the repository root. Existing installations work without reinstalling Basalt.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -CheckOnly
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -CheckOnly
 ```
 
 ```bash
@@ -143,7 +145,7 @@ bash ubuntu/update_basalt_ubuntu.sh ~/basalt --check-only
 **2. Apply an update.** Stop Basalt with Ctrl+C in its terminal. Run one of the commands below, then restart with your usual launcher and test a prompt. Do not start the server while files are being replaced.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1
 ```
 
 ```bash
@@ -153,7 +155,7 @@ bash ubuntu/update_basalt_ubuntu.sh ~/basalt
 **3. Roll back if needed.** Stop Basalt first. These commands restore the last saved installation without contacting GitHub. Use this option after an interrupted file replacement as well.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -Rollback
 ```
 
 ```bash

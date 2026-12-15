@@ -4,7 +4,10 @@ title Basalt Qwen4 Server (Windows x64 - LAN)
 set BASALT_PLE_CACHED=1
 
 set "BASALT_ROOT=%~dp0"
-if not exist "%BASALT_ROOT%bin\basalt.exe" if not exist "%BASALT_ROOT%basalt_update.py" set "BASALT_ROOT=%USERPROFILE%\basalt"
+if not exist "%BASALT_ROOT%bin\basalt.exe" if exist "%~dp0..\Start-Qwen4.bat" (
+    "%~dp0..\Start-Qwen4.bat"
+)
+if not exist "%BASALT_ROOT%bin\basalt.exe" if exist "%~dp0..\basalt_update.py" set "BASALT_ROOT=%~dp0.."
 if "%BASALT_ROOT:~-1%"=="\" set "BASALT_ROOT=%BASALT_ROOT:~0,-1%"
 
 REM Cau hinh LAN API Key & Context
