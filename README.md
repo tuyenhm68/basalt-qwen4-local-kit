@@ -33,7 +33,7 @@ basalt-qwen4-oneclick/
 | :--- | :--- | :--- | :--- | :--- |
 | **RTX 3090 (24GB)** (Windows) | Ampere (`sm_86`) | `Basalt-Ampere` (`v0.7.2-ampere.1+`) | GGUF-converted (`UD-IQ3_XXS`, `UD-Q3_K_XL`, `Q4_K_S`). **Không** dùng gói `hc_fp8` | `--kv k8v4 --kv-resident 20480 --max-context 204800 --ple-io ram` + `BASALT_PLE_CACHED=1` |
 | **RTX 3060 (12GB)** (Windows) | Ampere (`sm_86`) | `Basalt-Ampere` (`v0.7.2-ampere.1+`) | GGUF-converted (`UD-IQ3_XXS`, `UD-Q3_K_XL`). **Không** dùng gói `hc_fp8` | `--kv k8v4 --kv-resident 20480 --max-context 32768 --ple-io ram` (RAM >= 48GB) hoặc `direct` |
-| **RTX 5050 (8GB)** (Ubuntu 24.04) | Blackwell (`sm_120`) | `Basalt` Upstream (`v0.7.2+`) | Hỗ trợ đầy đủ cả `hc_fp8`, `NVFP4` và GGUF-converted | `--kv k8v4 --kv-resident 20480 --max-context 32768 --ple-io ram` (RAM >= 32GB) |
+| **RTX 5050 (8GB)** (Ubuntu 24.04) | Blackwell (`sm_120`) | `Basalt` Upstream (`v0.7.2+`) | Hỗ trợ đầy đủ cả `hc_fp8`, `NVFP4` và GGUF-converted | `--kv k8v4 --max-context 32768 --ple-io ram` (RAM >= 32GB) |
 
 ---
 

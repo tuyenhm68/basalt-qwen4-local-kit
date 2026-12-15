@@ -43,11 +43,11 @@ echo "LAN Access  : http://0.0.0.0:$PORT (API Key enabled)"
 echo ""
 
 cd "$BASALT_ROOT"
+# k8v4 does not support KV streaming. Keep the full KV cache on the GPU.
 exec "$BASALT_ROOT/bin/basalt" serve "$MODEL_FILE" --python "$PY_BIN" \
   --host 0.0.0.0 \
   --port "$PORT" \
   --api-key "$MY_API_KEY" \
   --kv k8v4 \
-  --kv-resident 20480 \
   --max-context "$MAX_CONTEXT" \
   --ple-io "$PLE_IO"
