@@ -8,7 +8,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if (!$InstallDir) {
-    $InstallDir = if (Test-Path (Join-Path $PSScriptRoot 'bin\basalt.exe')) { $PSScriptRoot } else { 'E:\basalt' }
+    $InstallDir = if (Test-Path (Join-Path $PSScriptRoot 'bin\basalt.exe')) { $PSScriptRoot } else { Join-Path $HOME 'basalt' }
 }
 $InstallDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallDir)
 if ($CheckOnly -and $Rollback) { throw 'Choose -CheckOnly or -Rollback.' }
@@ -17,13 +17,18 @@ if (!(Test-Path -LiteralPath $Core)) { $Core = Join-Path $PSScriptRoot '..\basal
 if (!$PythonPath) {
     $Launcher = Join-Path $InstallDir 'Start-Qwen4.bat'
     if (Test-Path -LiteralPath $Launcher) {
-        $MatchPython = [regex]::Match([IO.File]::ReadAllText($Launcher), '--python\s+"([^"]+)"')
-        if ($MatchPython.Success) { $PythonPath = $MatchPython.Groups[1].Value }
+        $Content = [IO.File]::ReadAllText($Launcher)
+        if (!$PSBoundParameters.ContainsKey('CondaEnvName')) {
+            if ($Content -match '(?im)^set "BASALT_CONDA_ENV=([^"]+)"') {
+                $CondaEnvName = $Matches[1]
+            } elseif ($Content -match '--python\s+"([^"]+)"' -and [IO.Path]::IsPathRooted($Matches[1])) {
+                $PythonPath = $Matches[1]
+            }
+        }
     }
 }
 if (!$PythonPath) {
-    $PythonPath = (& conda run -n $CondaEnvName python -c "import sys; print(sys.executable)" | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0) { throw 'Cannot locate Conda Python. Use -PythonPath.' }
+    $PythonPath = & (Join-Path $PSScriptRoot 'Find-Conda.ps1') -EnvName $CondaEnvName
 }
 $Options = @('--install-dir', $InstallDir)
 if ($CheckOnly) { $Options += '--check-only' }

@@ -29,12 +29,18 @@ cd basalt-qwen4-local-kit
 
 ### 1. Chuẩn bị PowerShell
 
-Nếu máy chưa có Visual C++ Redistributable và Miniconda, cài chúng bằng WinGet. Sau đó mở Anaconda PowerShell Prompt và chuyển về thư mục repo.
+Mở PowerShell tại thư mục gốc repo. Chỉ chạy lệnh tương ứng với phần mềm còn thiếu. Sau khi WinGet hoàn tất, tiếp tục trong cùng cửa sổ.
 
 ```powershell
 winget install -e --id Microsoft.VCRedist.2015+.x64
 winget install -e --id Anaconda.Miniconda3
 ```
+
+Bộ cài tìm `CONDA_EXE`, sau đó kiểm tra `PATH` và các thư mục cài Miniconda, Anaconda hoặc Miniforge thông dụng. Nếu cài ở nơi khác, đặt biến `$env:CONDA_EXE` trỏ tới tệp thực thi trước khi chạy bộ cài.
+
+Khi cài đầy đủ, script chạy `conda init --user` cho CMD và PowerShell của người dùng hiện tại. Dùng `-SkipCondaInit` để giữ nguyên cấu hình shell. `-CheckOnly` và `-ModelOnly` không khởi tạo Conda. Launcher và trình cập nhật dùng `Find-Conda.ps1` nên không cần kích hoạt môi trường thủ công.
+
+Sau khi cài, mở lại CMD hoặc PowerShell và kiểm tra bằng `conda --version` và `conda env list`. Không cần chạy lại `conda init --user` mỗi khi khởi động máy.
 
 ### 2. Kiểm tra và cài đặt
 
@@ -43,27 +49,30 @@ winget install -e --id Anaconda.Miniconda3
 ```powershell
 .\windows\Install-Basalt-Windows.ps1 -CheckOnly
 $key = [guid]::NewGuid().ToString("N")
-.\windows\Install-Basalt-Windows.ps1 -InstallDir "E:\basalt" -ApiKey $key
+.\windows\Install-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -ApiKey $key
 ```
 
 | Tùy chọn | Tác dụng |
 |---|---|
 | `-ModelOnly` | Chỉ tải hoặc tải tiếp model, giữ nguyên môi trường và launcher. |
-| `-SkipModelDownload` | Dùng model riêng. Đặt file `.basalt` trong `E:\basalt\models`. |
+| `-InstallDir` | Mặc định là `$HOME\basalt`. |
+| `-SkipModelDownload` | Dùng model riêng. Đặt file `.basalt` trong `$HOME\basalt\models`. |
 | `-Port 8080` | Chọn cổng HTTP. |
 | `-OpenFirewall` | Mở cổng TCP trên mạng Private và Domain. Cần quyền quản trị. |
 
 ### 3. Khởi động và thử chat
 
+Launcher Windows mặc định bật nhận ảnh bằng `--vision dynamic`. Nếu model riêng của bạn thiếu `vision/mmproj`, hãy bỏ `--vision dynamic` khỏi launcher.
+
 ```powershell
-& "E:\basalt\Start-Qwen4.bat"
+& "$HOME\basalt\Start-Qwen4.bat"
 ```
 
 Giữ cửa sổ server mở. Trong cửa sổ PowerShell thứ hai, thử hỏi bằng tiếng Việt. Dùng `--notk` để tắt suy luận.
 
 ```powershell
-& "E:\basalt\ask.bat" "Xin chao"
-& "E:\basalt\ask.bat" --notk "Giai thich MoE trong mot cau"
+& "$HOME\basalt\ask.bat" "Xin chao"
+& "$HOME\basalt\ask.bat" --notk "Giai thich MoE trong mot cau"
 ```
 
 ## Ubuntu
@@ -99,7 +108,7 @@ bash ~/basalt/ask.sh --notk "Giai thich MoE trong mot cau"
 Cả hai bộ cài thử tối đa 5 lần. Giữ file `.part` và chạy lệnh tương ứng bên dưới từ repo với đúng thư mục cài ban đầu. File chỉ được đổi sang `.basalt` sau khi khớp kích thước và SHA-256. Nếu thư mục `models` đã có file `.basalt` khác rỗng, bộ cài bỏ qua tải và không xác minh lại file đó.
 
 ```powershell
-.\windows\Install-Basalt-Windows.ps1 -InstallDir "E:\basalt" -ModelOnly
+.\windows\Install-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -ModelOnly
 ```
 
 ```bash
@@ -118,7 +127,7 @@ Máy đã cài cần launcher mới và `basalt_update.py`. Với Ubuntu cài �
 **1. Kiểm tra khi server vẫn đang chạy.** Từ thư mục gốc repo, chạy lệnh theo hệ điều hành. Máy đã cài Basalt không cần cài lại.
 
 ```powershell
-.\windows\Update-Basalt-Windows.ps1 -InstallDir "E:\basalt" -CheckOnly
+.\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -CheckOnly
 ```
 
 ```bash
@@ -128,7 +137,7 @@ bash ubuntu/update_basalt_ubuntu.sh ~/basalt --check-only
 **2. Cập nhật.** Dừng Basalt bằng Ctrl+C trong terminal chạy server. Chạy một trong hai lệnh sau, rồi mở lại bằng launcher thường dùng và gửi câu hỏi thử. Không khởi động server khi công cụ đang thay file.
 
 ```powershell
-.\windows\Update-Basalt-Windows.ps1 -InstallDir "E:\basalt"
+.\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt"
 ```
 
 ```bash
@@ -138,7 +147,7 @@ bash ubuntu/update_basalt_ubuntu.sh ~/basalt
 **3. Quay lại bản trước nếu cần.** Dừng Basalt trước. Các lệnh sau khôi phục bản cài đã sao lưu gần nhất mà không cần kết nối GitHub. Cũng dùng cách này nếu quá trình thay file bị ngắt giữa chừng.
 
 ```powershell
-.\windows\Update-Basalt-Windows.ps1 -InstallDir "E:\basalt" -Rollback
+.\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -Rollback
 ```
 
 ```bash
@@ -151,7 +160,7 @@ bash ubuntu/update_basalt_ubuntu.sh ~/basalt --rollback
 - Công cụ chuẩn bị engine, server, công cụ, dữ liệu và tài liệu trong thư mục tạm, cài thư viện Python riêng cho bản mới và kiểm tra phiên bản cùng các cờ trong launcher qua phần trợ giúp. Nếu kiểm tra sau cập nhật thất bại, công cụ tự khôi phục bản cũ. Các kiểm tra này không chạy suy luận.
 - Model, API key, launcher, context, Conda và môi trường ảo Ubuntu được giữ nguyên. Bản sao lưu trong `.basalt-updates/` chiếm dung lượng ổ đĩa. Lệnh rollback chỉ dùng bản sao lưu gần nhất. Giữ bản sao này đến khi đã kiểm thử bản mới.
 - Trên Linux, dùng Ubuntu 24.04 x86-64 với CUDA Runtime 13 và cuBLAS do bộ cài cung cấp. Binary Ampere v0.7.2-ampere.1 cần glibc 2.38 trở lên. Nếu gặp lỗi thiếu thư viện, hãy kiểm tra môi trường trước khi cập nhật lại.
-- Cần Python 3.12 trở lên và curl. Windows lấy đường dẫn Python từ launcher đã tạo hoặc dùng Conda. Có thể chỉ định `-CondaEnvName` hoặc `-PythonPath`. Ubuntu ưu tiên `.venv` của bản cài. Khi chạy từ repo, giữ `basalt_update.py` ở thư mục gốc. Bản cài mới từ repo đầy đủ có sẵn bản sao trình cập nhật.
+- Cần Python 3.12 trở lên và curl. Windows tìm Python theo tên môi trường Conda trong launcher và hỗ trợ launcher cũ có lưu đường dẫn Python. Có thể chỉ định `-CondaEnvName` hoặc `-PythonPath`. Ubuntu ưu tiên `.venv` của bản cài. Khi chạy từ repo, giữ `basalt_update.py` ở thư mục gốc. Bản cài mới từ repo đầy đủ có sẵn bản sao trình cập nhật.
 
 ## API
 

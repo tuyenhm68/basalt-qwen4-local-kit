@@ -1,13 +1,11 @@
 @echo off
+setlocal DisableDelayedExpansion
 title Basalt Qwen4 Server (Windows x64 - LAN)
 set BASALT_PLE_CACHED=1
 
-REM Tu dong nhan thu muc goc (hoac sua cung thanh E:\basalt neu dat shortcut o noi khac)
 set "BASALT_ROOT=%~dp0"
+if not exist "%BASALT_ROOT%bin\basalt.exe" if not exist "%BASALT_ROOT%basalt_update.py" set "BASALT_ROOT=%USERPROFILE%\basalt"
 if "%BASALT_ROOT:~-1%"=="\" set "BASALT_ROOT=%BASALT_ROOT:~0,-1%"
-if not exist "%BASALT_ROOT%\bin\basalt.exe" (
-    if exist "E:\basalt\bin\basalt.exe" set "BASALT_ROOT=E:\basalt"
-)
 
 REM Cau hinh LAN API Key & Context
 REM Conservative defaults. Use the installer for GPU-specific settings.
@@ -16,7 +14,10 @@ set "PORT=8080"
 set "MAX_CONTEXT=16384"
 set "PLE_IO=direct"
 
-call conda activate basalt || exit /b 1
+set "BASALT_CONDA_ENV=basalt"
+set "BASALT_PYTHON="
+for /f "delims=" %%P in ('powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Find-Conda.ps1" -EnvName "%BASALT_CONDA_ENV%"') do set "BASALT_PYTHON=%%P"
+if not defined BASALT_PYTHON exit /b 1
 
 if not exist "%BASALT_ROOT%\bin\basalt.exe" (
     echo [LOI] Khong tim thay "%BASALT_ROOT%\bin\basalt.exe"!
@@ -29,7 +30,7 @@ cd /d "%BASALT_ROOT%" || exit /b 1
 set "UPDATE_CORE=%BASALT_ROOT%\basalt_update.py"
 if exist "%~dp0..\basalt_update.py" if exist "%~dp0Update-Basalt-Windows.ps1" set "UPDATE_CORE=%~dp0..\basalt_update.py"
 if exist "%UPDATE_CORE%" (
-    python -B "%UPDATE_CORE%" --install-dir "%BASALT_ROOT%" --startup
+    "%BASALT_PYTHON%" -B "%UPDATE_CORE%" --install-dir "%BASALT_ROOT%" --startup
     if errorlevel 1 (
         echo [LOI] Cap nhat that bai. Kiem tra thong bao truoc khi khoi dong lai.
         pause
@@ -56,10 +57,11 @@ echo PLE I/O     : %PLE_IO% (BASALT_PLE_CACHED=1)
 echo LAN Access  : http://0.0.0.0:%PORT% (API Key enabled)
 echo.
 
-"%BASALT_ROOT%\bin\basalt.exe" serve "%MODEL_FILE%" ^
+"%BASALT_ROOT%\bin\basalt.exe" serve "%MODEL_FILE%" --python "%BASALT_PYTHON%" ^
   --host 0.0.0.0 ^
   --port %PORT% ^
   --api-key "%MY_API_KEY%" ^
+  --vision dynamic ^
   --kv k8v4 ^
   --max-context %MAX_CONTEXT% ^
   --ple-io %PLE_IO%

@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$InstallDir = "E:\basalt",
+    [string]$InstallDir = (Join-Path $HOME 'basalt'),
     [string]$CondaEnvName = "basalt",
     [int]$Port = 8080,
     [string]$ApiKey = "CHANGE-ME-BEFORE-LAN-USE",
@@ -7,6 +7,7 @@
     [switch]$CheckOnly,
     [switch]$ModelOnly,
     [switch]$SkipModelDownload,
+    [switch]$SkipCondaInit,
     [switch]$SkipStrataIntegration
 )
 
@@ -165,14 +166,18 @@ New-Item -ItemType Directory -Force -Path $BinDir, $ModelDir | Out-Null
 
 # 3. Kiem tra Conda & tao moi truong Python 3.12
 Write-Host "`n[2/7] Thiet lap moi truong Conda Python 3.12 ('$CondaEnvName')..." -ForegroundColor Yellow
-$CondaCmd = Get-Command "conda" -ErrorAction SilentlyContinue
-if (-not $CondaCmd) {
-    Write-Error "Khong tim thay lenh 'conda'. Hay cai Miniconda3 (winget install -e --id Anaconda.Miniconda3) va chay 'conda init powershell'."
-}
+$CondaHelper = Join-Path $PSScriptRoot 'Find-Conda.ps1'
+$CondaCmd = & $CondaHelper
+Write-Host "Conda: $CondaCmd"
 
 function Invoke-CondaChecked {
-    & conda @args
+    & $CondaCmd @args
     if ($LASTEXITCODE -ne 0) { throw "Conda that bai ($LASTEXITCODE)." }
+}
+if (!$SkipCondaInit) {
+    # On Windows the default shells are CMD and PowerShell.
+    Invoke-CondaChecked init --user
+    Write-Host 'Mo lai CMD hoac PowerShell de dung lenh conda. Trinh cai dat se tiep tuc.'
 }
 $EnvList = (Invoke-CondaChecked env list --json | Out-String | ConvertFrom-Json).envs
 if (-not ($EnvList | Where-Object { (Split-Path $_ -Leaf) -eq $CondaEnvName })) {
@@ -236,13 +241,24 @@ foreach ($Name in 'cudart64_13.dll','cublas64_13.dll','cublasLt64_13.dll') {
 # 6. Sinh file Start-Qwen4.bat theo dung cau hinh may & mo Firewall (tuy chon)
 Write-Host "`n[5/7] Tao script khoi chay nhanh Start-Qwen4.bat..." -ForegroundColor Yellow
 $StartBatPath = Join-Path $InstallDir "Start-Qwen4.bat"
+$HelperDest = Join-Path $InstallDir 'Find-Conda.ps1'
+if ($CondaHelper -ne $HelperDest) {
+    Copy-Item -LiteralPath $CondaHelper -Destination $HelperDest -Force
+}
 $BatContent = @"
 @echo off
+setlocal DisableDelayedExpansion
 title Basalt Qwen4 Server ($ProfileTag - LAN)
 set BASALT_PLE_CACHED=1
 
 set "BASALT_ROOT=%~dp0"
 if "%BASALT_ROOT:~-1%"=="\" set "BASALT_ROOT=%BASALT_ROOT:~0,-1%"
+
+set "BASALT_CONDA_ENV=$CondaEnvName"
+set "BASALT_PYTHON="
+for /f "delims=" %%P in ('powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Find-Conda.ps1" -EnvName "%BASALT_CONDA_ENV%"') do set "BASALT_PYTHON=%%P"
+if not defined BASALT_PYTHON exit /b 1
+if not exist "%BASALT_PYTHON%" exit /b 1
 
 set "MY_API_KEY=$ApiKey"
 set "PORT=$Port"
@@ -252,7 +268,7 @@ set "PLE_IO=$PleIoMode"
 cd /d "%BASALT_ROOT%" || exit /b 1
 set "UPDATE_CORE=%BASALT_ROOT%\basalt_update.py"
 if exist "%UPDATE_CORE%" (
-    "$Python" -B "%UPDATE_CORE%" --install-dir "%BASALT_ROOT%" --startup
+    "%BASALT_PYTHON%" -B "%UPDATE_CORE%" --install-dir "%BASALT_ROOT%" --startup
     if errorlevel 1 (
         echo [LOI] Cap nhat that bai. Kiem tra thong bao truoc khi khoi dong lai.
         pause
@@ -280,10 +296,11 @@ echo PLE I/O     : %PLE_IO% (BASALT_PLE_CACHED=1)
 echo LAN Access  : http://0.0.0.0:%PORT% (API Key enabled)
 echo.
 
-"%BASALT_ROOT%\bin\basalt.exe" serve "%MODEL_FILE%" --python "$Python" ^
+"%BASALT_ROOT%\bin\basalt.exe" serve "%MODEL_FILE%" --python "%BASALT_PYTHON%" ^
   --host 0.0.0.0 ^
   --port %PORT% ^
   --api-key "%MY_API_KEY%" ^
+  --vision dynamic ^
   --kv k8v4 ^
   --max-context %MAX_CONTEXT% ^
   --ple-io %PLE_IO%

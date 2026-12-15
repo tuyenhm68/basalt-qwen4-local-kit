@@ -29,12 +29,18 @@ cd basalt-qwen4-local-kit
 
 ### 1. Prepare PowerShell
 
-If Visual C++ Redistributable and Miniconda are missing, install them with WinGet. Then open Anaconda PowerShell Prompt and return to the repository root.
+Open PowerShell at the repository root. Run only the commands for missing prerequisites. After WinGet finishes, continue in the same window.
 
 ```powershell
 winget install -e --id Microsoft.VCRedist.2015+.x64
 winget install -e --id Anaconda.Miniconda3
 ```
+
+The installer checks `CONDA_EXE`, then `PATH` and common Miniconda, Anaconda and Miniforge folders. For a custom location, set `$env:CONDA_EXE` to the executable before running the installer.
+
+A full install runs `conda init --user` for the current user's CMD and PowerShell. Use `-SkipCondaInit` to leave shell settings unchanged. `-CheckOnly` and `-ModelOnly` skip initialization. The launcher and updater use `Find-Conda.ps1` so you do not need to activate the environment manually.
+
+After installation, reopen CMD or PowerShell and check `conda --version` and `conda env list`. You do not need to repeat `conda init --user` after a reboot.
 
 ### 2. Check and install
 
@@ -43,27 +49,30 @@ winget install -e --id Anaconda.Miniconda3
 ```powershell
 .\windows\Install-Basalt-Windows.ps1 -CheckOnly
 $key = [guid]::NewGuid().ToString("N")
-.\windows\Install-Basalt-Windows.ps1 -InstallDir "E:\basalt" -ApiKey $key
+.\windows\Install-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -ApiKey $key
 ```
 
 | Option | Effect |
 |---|---|
 | `-ModelOnly` | Download or resume the model without changing the environment or launcher. |
-| `-SkipModelDownload` | Supply your own `.basalt` file in `E:\basalt\models`. |
+| `-InstallDir` | Defaults to `$HOME\basalt`. |
+| `-SkipModelDownload` | Supply your own `.basalt` file in `$HOME\basalt\models`. |
 | `-Port 8080` | Set the HTTP port. |
 | `-OpenFirewall` | Open the TCP port on Private and Domain networks. Requires administrator rights. |
 
 ### 3. Start the server and test chat
 
+Windows launchers enable image input by default with `--vision dynamic`. If your custom model lacks `vision/mmproj`, remove `--vision dynamic` from the launcher.
+
 ```powershell
-& "E:\basalt\Start-Qwen4.bat"
+& "$HOME\basalt\Start-Qwen4.bat"
 ```
 
 Leave the server running. In a second PowerShell window, send a test message. Use `--notk` to turn off reasoning.
 
 ```powershell
-& "E:\basalt\ask.bat" "Hello"
-& "E:\basalt\ask.bat" --notk "Explain MoE in one sentence"
+& "$HOME\basalt\ask.bat" "Hello"
+& "$HOME\basalt\ask.bat" --notk "Explain MoE in one sentence"
 ```
 
 ## Ubuntu
@@ -99,7 +108,7 @@ bash ~/basalt/ask.sh --notk "Explain MoE in one sentence"
 Both installers make up to five attempts. Keep the `.part` file and run the matching command below from the repository using the original installation path. The file becomes a `.basalt` model only after size and SHA-256 verification. If the `models` folder already contains a nonempty `.basalt` file, the installer skips the download without revalidating that file.
 
 ```powershell
-.\windows\Install-Basalt-Windows.ps1 -InstallDir "E:\basalt" -ModelOnly
+.\windows\Install-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -ModelOnly
 ```
 
 ```bash
@@ -118,7 +127,7 @@ Existing installations need the updated launcher and `basalt_update.py`. On Ubun
 **1. Check while the server is running.** Run the command for your OS from the repository root. Existing installations work without reinstalling Basalt.
 
 ```powershell
-.\windows\Update-Basalt-Windows.ps1 -InstallDir "E:\basalt" -CheckOnly
+.\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -CheckOnly
 ```
 
 ```bash
@@ -128,7 +137,7 @@ bash ubuntu/update_basalt_ubuntu.sh ~/basalt --check-only
 **2. Apply an update.** Stop Basalt with Ctrl+C in its terminal. Run one of the commands below, then restart with your usual launcher and test a prompt. Do not start the server while files are being replaced.
 
 ```powershell
-.\windows\Update-Basalt-Windows.ps1 -InstallDir "E:\basalt"
+.\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt"
 ```
 
 ```bash
@@ -138,7 +147,7 @@ bash ubuntu/update_basalt_ubuntu.sh ~/basalt
 **3. Roll back if needed.** Stop Basalt first. These commands restore the last saved installation without contacting GitHub. Use this option after an interrupted file replacement as well.
 
 ```powershell
-.\windows\Update-Basalt-Windows.ps1 -InstallDir "E:\basalt" -Rollback
+.\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -Rollback
 ```
 
 ```bash
@@ -151,7 +160,7 @@ bash ubuntu/update_basalt_ubuntu.sh ~/basalt --rollback
 - The updater stages the engine, server, tools, data and documentation, installs Python wheels into the staged tools directory, and checks the version and help output against launcher flags. A failed post-install check triggers automatic restoration. The checks do not run inference.
 - Models, API keys, launchers, context settings, Conda and the Ubuntu virtual environment stay in place. Backups under `.basalt-updates/` consume disk space. Only the most recent backup is available through the rollback command. Keep it until you have tested the new version.
 - On Linux, use Ubuntu 24.04 x86-64 with the CUDA 13 runtime and cuBLAS installed by this kit. The Ampere v0.7.2-ampere.1 binary needs glibc 2.38 or later. If the loader reports missing libraries, repair the runtime before retrying.
-- Use Python 3.12+ and curl. Windows reads the Python path from the generated launcher or falls back to Conda. Override with `-CondaEnvName` or `-PythonPath`. Ubuntu prefers the installed `.venv`. Keep `basalt_update.py` at the repository root when running from source. New installations from a complete checkout include a copy of the updater.
+- Use Python 3.12+ and curl. Windows resolves Python from the Conda environment named in the launcher and supports older launchers with a saved Python path. Override with `-CondaEnvName` or `-PythonPath`. Ubuntu prefers the installed `.venv`. Keep `basalt_update.py` at the repository root when running from source. New installations from a complete checkout include a copy of the updater.
 
 ## API
 
