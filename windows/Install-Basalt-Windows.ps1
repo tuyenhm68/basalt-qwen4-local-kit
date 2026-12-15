@@ -2,7 +2,7 @@
     [string]$InstallDir = (Join-Path $HOME 'basalt'),
     [string]$CondaEnvName = "basalt",
     [int]$Port = 8080,
-    [string]$ApiKey = "CHANGE-ME-BEFORE-LAN-USE",
+    [string]$ApiKey,
     [switch]$OpenFirewall,
     [switch]$CheckOnly,
     [switch]$ModelOnly,
@@ -75,6 +75,27 @@ Write-Host "   BASALT + QWEN4-35B-A3B ONE-CLICK INSTALLER (WINDOWS)   " -Foregro
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 # Kiem tra va cai cac thanh phan con thieu
+function Get-BasaltInstallKey([string]$Directory) {
+    foreach ($name in 'Start-Qwen4.bat','run_qwen.bat') {
+        $path = Join-Path $Directory $name
+        if (!(Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+        $saved = $null
+        # Read the literal setting without executing an existing launcher.
+        foreach ($line in [IO.File]::ReadAllLines($path)) {
+            if ($line -match '^\s*set\s+"MY_API_KEY=([^"]*)"\s*$') {
+                $saved = $Matches[1]
+                if ($saved -and $saved -ne 'CHANGE-ME-BEFORE-LAN-USE') { return $saved }
+                break
+            }
+        }
+        if ($null -eq $saved) {
+            throw "Khong doc duoc API key tu $path. Hay chay bo cai PowerShell voi -ApiKey."
+        }
+        break
+    }
+    return [guid]::NewGuid().ToString('N')
+}
+
 function Test-VCRuntimeX64 {
     $hive = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
     try {
@@ -227,6 +248,7 @@ if ($ModelOnly) {
     Receive-BasaltModel $ModelDir $Pack $ModelUrl $ModelSize $ModelHash
     return
 }
+if (!$ApiKey) { $ApiKey = Get-BasaltInstallKey $InstallDir }
 New-Item -ItemType Directory -Force -Path $BinDir, $ModelDir | Out-Null
 
 # 3. Kiem tra Conda & tao moi truong Python 3.12

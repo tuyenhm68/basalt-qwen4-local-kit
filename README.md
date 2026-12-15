@@ -27,9 +27,17 @@ cd basalt-qwen4-local-kit
 
 ## Windows
 
-### Install with one command
+### Double-click to install
 
-Open PowerShell at the repository root and run this command for a fresh installation. It generates a random API key. To reuse an existing key, replace `([guid]::NewGuid().ToString("N"))` with your key.
+1. If you downloaded a ZIP file, extract the entire archive first.
+2. Double-click `install.bat` at the repository root. Approve Windows prompts if you trust the installer. Keep the window open while the model downloads.
+3. When installation finishes, open `%USERPROFILE%\basalt` and double-click `Start-Qwen4.bat` to start the server.
+
+The installer generates a random API key for new installations and reuses the existing key on reinstall. You can find `MY_API_KEY` in `Start-Qwen4.bat`. Keep this key private.
+
+### Optional PowerShell installation
+
+To specify a key for a fresh installation, open PowerShell at the repository root. This example generates a new key. Replace `([guid]::NewGuid().ToString("N"))` with your own key if needed.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt-Windows.ps1 -ApiKey ([guid]::NewGuid().ToString("N"))
@@ -37,7 +45,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt
 
 Run this command only if you trust the downloaded code. `-ExecutionPolicy Bypass` applies to the new PowerShell process without changing saved policies. If scripts are still blocked, check `Get-ExecutionPolicy -List` and contact your administrator if Group Policy is enforced.
 
-After checking the GPU and driver, the script installs only missing prerequisites. It downloads [Visual C++ Redistributable x64](https://aka.ms/vc14/vc_redist.x64.exe) from Microsoft and [Miniconda x64](https://repo.anaconda.com/miniconda/Miniconda3-latest-Windows-x86_64.exe) from Anaconda and verifies each digital signature before running the installer. WinGet is optional. Windows may ask for administrator approval for Visual C++. If prompted to restart, reboot Windows and run the same command again.
+After checking the GPU and driver, the script installs only missing prerequisites. It downloads [Visual C++ Redistributable x64](https://aka.ms/vc14/vc_redist.x64.exe) from Microsoft and [Miniconda x64](https://repo.anaconda.com/miniconda/Miniconda3-latest-Windows-x86_64.exe) from Anaconda and verifies each digital signature before running the installer. WinGet is optional. Windows may ask for administrator approval for Visual C++. If prompted to restart, reboot Windows and run the installer again.
 
 Miniconda installs for the current user in `$env:USERPROFILE\miniconda3` without replacing the default Python or adding Python directories to `PATH`. The script creates the `basalt` environment with Python 3.12, installs CUDA 13 DLLs, downloads the model and writes the launcher.
 

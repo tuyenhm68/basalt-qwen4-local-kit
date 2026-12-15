@@ -27,9 +27,17 @@ cd basalt-qwen4-local-kit
 
 ## Windows
 
-### Cài đặt bằng một lệnh
+### Cài đặt bằng cách nhấp đúp
 
-Mở PowerShell tại thư mục gốc repo và chạy lệnh sau để cài mới. Lệnh tạo khóa API ngẫu nhiên. Nếu đã có khóa, thay `([guid]::NewGuid().ToString("N"))` bằng khóa hiện dùng.
+1. Nếu tải bản ZIP, hãy giải nén toàn bộ trước khi chạy.
+2. Nhấp đúp `install.bat` ở thư mục gốc repo. Chấp thuận yêu cầu của Windows nếu bạn tin cậy bộ cài. Giữ cửa sổ mở trong lúc tải model.
+3. Khi cài xong, mở `%USERPROFILE%\basalt` và nhấp đúp `Start-Qwen4.bat` để chạy server.
+
+Bộ cài tạo khóa API ngẫu nhiên cho bản cài mới và dùng lại khóa hiện có khi cài lại. Bạn có thể xem `MY_API_KEY` trong `Start-Qwen4.bat`. Hãy giữ bí mật khóa này.
+
+### Cài đặt bằng PowerShell (tùy chọn)
+
+Để chỉ định khóa API khi cài mới, mở PowerShell tại thư mục gốc repo. Ví dụ dưới đây tạo khóa mới. Thay `([guid]::NewGuid().ToString("N"))` bằng khóa của bạn nếu cần.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt-Windows.ps1 -ApiKey ([guid]::NewGuid().ToString("N"))
@@ -37,7 +45,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt
 
 Chỉ chạy lệnh này nếu bạn tin cậy mã nguồn đã tải. `-ExecutionPolicy Bypass` chỉ áp dụng cho tiến trình PowerShell mới và không thay đổi chính sách đã lưu. Nếu máy vẫn chặn script, kiểm tra `Get-ExecutionPolicy -List` và liên hệ quản trị viên nếu tổ chức áp dụng Group Policy.
 
-Sau khi kiểm tra GPU và driver, script chỉ cài thành phần còn thiếu. Script tải [Visual C++ Redistributable x64](https://aka.ms/vc14/vc_redist.x64.exe) từ Microsoft và [Miniconda x64](https://repo.anaconda.com/miniconda/Miniconda3-latest-Windows-x86_64.exe) từ Anaconda, rồi kiểm tra chữ ký số trước khi chạy. Không cần WinGet. Windows có thể yêu cầu quyền quản trị khi cài Visual C++. Nếu có thông báo cần khởi động lại, hãy khởi động lại Windows rồi chạy lại lệnh trên.
+Sau khi kiểm tra GPU và driver, script chỉ cài thành phần còn thiếu. Script tải [Visual C++ Redistributable x64](https://aka.ms/vc14/vc_redist.x64.exe) từ Microsoft và [Miniconda x64](https://repo.anaconda.com/miniconda/Miniconda3-latest-Windows-x86_64.exe) từ Anaconda, rồi kiểm tra chữ ký số trước khi chạy. Không cần WinGet. Windows có thể yêu cầu quyền quản trị khi cài Visual C++. Nếu có thông báo cần khởi động lại, hãy khởi động lại Windows rồi chạy lại bộ cài.
 
 Miniconda được cài riêng cho người dùng hiện tại trong `$env:USERPROFILE\miniconda3`, không thay Python mặc định và không thêm thư mục Python vào `PATH`. Script tạo môi trường `basalt` với Python 3.12, cài các DLL CUDA 13, tải model và tạo launcher.
 
