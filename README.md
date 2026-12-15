@@ -32,8 +32,10 @@ cd basalt-qwen4-local-kit
 Open PowerShell at the repository root and run this command for a fresh installation. It generates a random API key. To reuse an existing key, replace `([guid]::NewGuid().ToString("N"))` with your key.
 
 ```powershell
-.\windows\Install-Basalt-Windows.ps1 -ApiKey ([guid]::NewGuid().ToString("N"))
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt-Windows.ps1 -ApiKey ([guid]::NewGuid().ToString("N"))
 ```
+
+Run this command only if you trust the downloaded code. `-ExecutionPolicy Bypass` applies to the new PowerShell process without changing saved policies. If scripts are still blocked, check `Get-ExecutionPolicy -List` and contact your administrator if Group Policy is enforced.
 
 After checking the GPU and driver, the script installs only missing prerequisites. It downloads [Visual C++ Redistributable x64](https://aka.ms/vc14/vc_redist.x64.exe) from Microsoft and [Miniconda x64](https://repo.anaconda.com/miniconda/Miniconda3-latest-Windows-x86_64.exe) from Anaconda and verifies each digital signature before running the installer. WinGet is optional. Windows may ask for administrator approval for Visual C++. If prompted to restart, reboot Windows and run the same command again.
 
@@ -104,7 +106,7 @@ bash ~/basalt/ask.sh --notk "Explain MoE in one sentence"
 Both installers make up to five attempts. Keep the `.part` file and run the matching command below from the repository using the original installation path. The file becomes a `.basalt` model only after size and SHA-256 verification. If the `models` folder already contains a nonempty `.basalt` file, the installer skips the download without revalidating that file.
 
 ```powershell
-.\windows\Install-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -ModelOnly
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -ModelOnly
 ```
 
 ```bash
@@ -123,7 +125,7 @@ Existing installations need the updated launcher and `basalt_update.py`. On Ubun
 **1. Check while the server is running.** Run the command for your OS from the repository root. Existing installations work without reinstalling Basalt.
 
 ```powershell
-.\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -CheckOnly
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -CheckOnly
 ```
 
 ```bash
@@ -133,7 +135,7 @@ bash ubuntu/update_basalt_ubuntu.sh ~/basalt --check-only
 **2. Apply an update.** Stop Basalt with Ctrl+C in its terminal. Run one of the commands below, then restart with your usual launcher and test a prompt. Do not start the server while files are being replaced.
 
 ```powershell
-.\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt"
 ```
 
 ```bash
@@ -143,7 +145,7 @@ bash ubuntu/update_basalt_ubuntu.sh ~/basalt
 **3. Roll back if needed.** Stop Basalt first. These commands restore the last saved installation without contacting GitHub. Use this option after an interrupted file replacement as well.
 
 ```powershell
-.\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -Rollback
 ```
 
 ```bash

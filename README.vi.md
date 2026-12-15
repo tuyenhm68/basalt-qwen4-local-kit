@@ -32,8 +32,10 @@ cd basalt-qwen4-local-kit
 Mở PowerShell tại thư mục gốc repo và chạy lệnh sau để cài mới. Lệnh tạo khóa API ngẫu nhiên. Nếu đã có khóa, thay `([guid]::NewGuid().ToString("N"))` bằng khóa hiện dùng.
 
 ```powershell
-.\windows\Install-Basalt-Windows.ps1 -ApiKey ([guid]::NewGuid().ToString("N"))
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt-Windows.ps1 -ApiKey ([guid]::NewGuid().ToString("N"))
 ```
+
+Chỉ chạy lệnh này nếu bạn tin cậy mã nguồn đã tải. `-ExecutionPolicy Bypass` chỉ áp dụng cho tiến trình PowerShell mới và không thay đổi chính sách đã lưu. Nếu máy vẫn chặn script, kiểm tra `Get-ExecutionPolicy -List` và liên hệ quản trị viên nếu tổ chức áp dụng Group Policy.
 
 Sau khi kiểm tra GPU và driver, script chỉ cài thành phần còn thiếu. Script tải [Visual C++ Redistributable x64](https://aka.ms/vc14/vc_redist.x64.exe) từ Microsoft và [Miniconda x64](https://repo.anaconda.com/miniconda/Miniconda3-latest-Windows-x86_64.exe) từ Anaconda, rồi kiểm tra chữ ký số trước khi chạy. Không cần WinGet. Windows có thể yêu cầu quyền quản trị khi cài Visual C++. Nếu có thông báo cần khởi động lại, hãy khởi động lại Windows rồi chạy lại lệnh trên.
 
@@ -104,7 +106,7 @@ bash ~/basalt/ask.sh --notk "Giai thich MoE trong mot cau"
 Cả hai bộ cài thử tối đa 5 lần. Giữ file `.part` và chạy lệnh tương ứng bên dưới từ repo với đúng thư mục cài ban đầu. File chỉ được đổi sang `.basalt` sau khi khớp kích thước và SHA-256. Nếu thư mục `models` đã có file `.basalt` khác rỗng, bộ cài bỏ qua tải và không xác minh lại file đó.
 
 ```powershell
-.\windows\Install-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -ModelOnly
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -ModelOnly
 ```
 
 ```bash
@@ -123,7 +125,7 @@ Máy đã cài cần launcher mới và `basalt_update.py`. Với Ubuntu cài �
 **1. Kiểm tra khi server vẫn đang chạy.** Từ thư mục gốc repo, chạy lệnh theo hệ điều hành. Máy đã cài Basalt không cần cài lại.
 
 ```powershell
-.\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -CheckOnly
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -CheckOnly
 ```
 
 ```bash
@@ -133,7 +135,7 @@ bash ubuntu/update_basalt_ubuntu.sh ~/basalt --check-only
 **2. Cập nhật.** Dừng Basalt bằng Ctrl+C trong terminal chạy server. Chạy một trong hai lệnh sau, rồi mở lại bằng launcher thường dùng và gửi câu hỏi thử. Không khởi động server khi công cụ đang thay file.
 
 ```powershell
-.\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt"
 ```
 
 ```bash
@@ -143,7 +145,7 @@ bash ubuntu/update_basalt_ubuntu.sh ~/basalt
 **3. Quay lại bản trước nếu cần.** Dừng Basalt trước. Các lệnh sau khôi phục bản cài đã sao lưu gần nhất mà không cần kết nối GitHub. Cũng dùng cách này nếu quá trình thay file bị ngắt giữa chừng.
 
 ```powershell
-.\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -Rollback
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -InstallDir "$HOME\basalt" -Rollback
 ```
 
 ```bash
