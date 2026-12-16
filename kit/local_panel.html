@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Basalt · Control Panel</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101418;color:#f0f4f7;font:15px/1.5 system-ui,sans-serif;color-scheme:dark}
+main{max-width:820px;margin:auto;padding:5vh 20px}header,footer,.row,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between}b{font:600 12px monospace;letter-spacing:2px;color:#ff975a}
+h1{font-size:clamp(28px,5vw,40px);letter-spacing:-1.5px;margin:6px 0 18px}h2{font-size:18px;margin:0}
+section{background:#191f25;border:1px solid #303840;border-radius:16px;padding:20px;margin:16px 0}
+.row{border-top:1px solid #303840;padding:12px 0}label{color:#b7c3cc}.row label{width:118px}
+code,select{font:14px monospace;flex:1;min-width:0;overflow-wrap:anywhere}select{background:#101418;padding:8px;border:1px solid #44505b;border-radius:7px}
+button,a{font:600 14px system-ui;background:#2a343e;color:white;padding:10px 15px;border-radius:9px;border:0;cursor:pointer;text-decoration:none}
+button:hover,a:hover{background:#43505c}button:disabled{opacity:.4;cursor:default}
+#copykey{background:#ff904e;color:#201205}.bar{justify-content:space-between;margin-bottom:12px}
+p,small{color:#acbac5;font-size:13px}#notice{color:#ffd198;min-height:24px;margin-right:auto}input{accent-color:#ff904e}
+span{font-size:13px;border-radius:20px;padding:6px 12px;background:#282f38}span.on{color:#89ebbd;background:#19362e}
+@media(max-width:570px){.row label{width:100%}section{padding:15px}.row{gap:6px}}
+</style>
+<main>
+<header><b>BASALT / LOCAL KIT</b><span id="state">Connecting…</span></header>
+<h1>Control Panel</h1>
+<section>
+  <div class="bar"><h2>Local API</h2><a id="ui" target="_blank" rel="noreferrer" hidden>Open Basalt UI ↗</a></div>
+  <p>Use the local URL on this computer or select the server’s LAN address on another device.</p>
+  <div class="row"><label for="url">Base URL</label><select id="url"></select><button id="copyurl" disabled>Copy URL</button></div>
+  <div class="row"><label for="model">Model ID</label><select id="model"></select><button id="copyid" disabled>Copy ID</button></div>
+  <div class="row"><label>API key</label><code>•••• •••• •••• ••••</code><button id="copykey" disabled>Copy key</button></div>
+</section>
+<div id="notice" role="status"></div>
+<small>Keep the private panel link and API key secret. Both URLs use the same Basalt key.</small>
+</main>
+<script>
+const el = id => document.getElementById(id)
+let token = location.hash.slice(1)
+try {
+  if (token) {
+    sessionStorage.setItem('basalt.local', token)
+    history.replaceState(null, '', '/')
+  } else token = sessionStorage.getItem('basalt.local')
+} catch {}
+const notice = msg => { el('notice').textContent = msg }
+async function request(path) {
+  const response = await fetch('/'+path, {method:'POST', headers:{Authorization:'Bearer '+token}})
+  if (!response.ok) throw Error(String(response.status))
+  return response.json()
+}
+function options(id, values) {
+  const box = el(id), selected = box.value
+  if (JSON.stringify([...box.options].map(o=>o.value)) !== JSON.stringify(values)) {
+    box.replaceChildren(...values.map(v=>new Option(v,v)))
+    if (values.includes(selected)) box.value = selected
+  }
+  box.disabled = !values.length
+}
+function lock() {
+  for (const button of document.querySelectorAll('button')) button.disabled = true
+  el('ui').hidden = true
+  el('state').className = ''
+}
+async function refresh() {
+  try {
+    if (!token) throw Error('403')
+    const {state,models,urls} = await request('status')
+    options('url',urls)
+    options('model',models)
+    el('state').textContent = {ready:'Connected',waiting:'Waiting for Basalt…',unauthorized:'API key rejected'}[state]
+    el('state').className = state === 'ready' ? 'on' : ''
+    el('ui').href = new URL(urls[0]).origin
+    el('ui').hidden = false
+    el('copyid').disabled = !models.length
+    el('copyurl').disabled = el('copykey').disabled = false
+  } catch (err) {
+    lock()
+    el('state').textContent = 'Disconnected'
+    if (err.message === '403') {
+      notice('Open the complete private Control Panel link printed by start, including the # code.')
+      return
+    }
+  }
+  setTimeout(refresh, 4000)
+}
+async function copy(label, value) {
+  try {
+    await navigator.clipboard.writeText(await value())
+    notice(label+' copied.')
+  } catch { notice('Copy failed. Check clipboard permissions and the private link.') }
+}
+el('copyurl').onclick = () => copy('Base URL', () => el('url').value)
+el('copyid').onclick = () => copy('Model ID', () => el('model').value)
+el('copykey').onclick = () => copy('API key', () => request('key'))
+refresh()
+</script>
+</html>

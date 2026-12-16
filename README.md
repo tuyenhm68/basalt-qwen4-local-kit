@@ -106,6 +106,16 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt
 bash start.sh install
 ```
 
+## Local Control Panel
+
+Run `start.bat` or `bash start.sh` and open the **private link** printed next to `Control Panel (rieng tu)`. Include the code after `#`. Anyone with access to this link and the panel can copy the API key. Keep it out of screenshots and shared logs. Refreshing the same tab preserves the session. Use the new link after a restart.
+
+- Select `127.0.0.1` for clients on the Basalt host. For another computer, choose the server's LAN IP and click **Copy URL**.
+- Click **Copy key** for the Basalt API key. Once the models appear, select one and click **Copy ID**.
+- The panel listens only on `127.0.0.1:8089`. If the port is busy, Basalt still starts. No Internet tunnel or gateway on port 8088 is needed.
+
+From Windows, connect with `ssh -L 8089:127.0.0.1:8089 user@UBUNTU_IP`, run `bash start.sh` on Ubuntu and open the private link on Windows. This forwards only the panel. Use the Ubuntu LAN IP for the API on Windows. To forward the Basalt UI as well, add `-L 8080:127.0.0.1:8080` before the username.
+
 ## API
 
 Open [Basalt UI](http://localhost:8080/), enter the key and click **Connect**. Paste only the value, without the `Bearer` prefix or variable assignment. Adjust the URL if you changed the port.

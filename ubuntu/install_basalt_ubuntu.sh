@@ -190,6 +190,11 @@ mkdir -p "$INSTALL_DIR/kit"
 for file in download_model.sh python-env.sh start_qwen4.sh; do
     install -m 755 "$SCRIPT_DIR/$file" "$INSTALL_DIR/kit/$file"
 done
+for file in local_panel.py local_panel.html; do
+    if [[ ! "$SCRIPT_DIR/../kit/$file" -ef "$INSTALL_DIR/kit/$file" ]]; then
+        install -m 644 "$SCRIPT_DIR/../kit/$file" "$INSTALL_DIR/kit/$file"
+    fi
+done
 if [[ ! "$SCRIPT_DIR/../start.sh" -ef "$INSTALL_DIR/start.sh" ]]; then
     install -m 755 "$SCRIPT_DIR/../start.sh" "$INSTALL_DIR/start.sh"
 fi

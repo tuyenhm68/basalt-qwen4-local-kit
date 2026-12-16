@@ -106,6 +106,16 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt
 bash start.sh install
 ```
 
+## Control Panel nội bộ
+
+Khi chạy `start.bat` hoặc `bash start.sh`, mở **đường dẫn riêng** ở dòng `Control Panel (rieng tu)` trong terminal. Sao chép cả phần sau dấu `#`. Đường dẫn này cho phép lấy API key, vì vậy đừng chia sẻ hoặc chụp màn hình dòng này. F5 giữ phiên trong cùng tab. Khi khởi động lại server, mở liên kết mới.
+
+- Chọn URL `127.0.0.1` nếu ứng dụng chạy cùng máy với Basalt. Trên máy khác, chọn IP LAN của server rồi bấm **Copy URL**.
+- Bấm **Copy key** để lấy API key của Basalt. Khi danh sách model hiện ra, chọn model rồi bấm **Copy ID**.
+- Panel chỉ lắng nghe tại `127.0.0.1:8089`. Nếu cổng này bận, Basalt vẫn chạy. Không cần cổng 8088 hay tunnel Internet.
+
+Nếu dùng Windows để SSH vào Ubuntu, kết nối bằng `ssh -L 8089:127.0.0.1:8089 user@IP_UBUNTU`, chạy `bash start.sh` rồi mở liên kết riêng trên Windows. Lệnh này chỉ chuyển tiếp cổng panel. Dùng IP LAN của Ubuntu cho API trên Windows. Để mở cả Basalt UI qua SSH, thêm `-L 8080:127.0.0.1:8080` trước tên người dùng.
+
 ## API
 
 Mở [Basalt UI](http://localhost:8080/), nhập giá trị khóa rồi bấm **Connect**. Chỉ dán giá trị, bỏ tiền tố `Bearer` và phần khai báo biến. Khi đổi cổng, nhớ cập nhật URL.

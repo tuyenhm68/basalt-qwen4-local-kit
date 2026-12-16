@@ -41,7 +41,7 @@ run_install() {
 }
 printf x > "$root/models/local.basalt"
 [[ $(bash "$root/start.sh" </dev/null) == *"$root/models/local.basalt"* ]]
-[[ $(bash "$root/start.sh" </dev/null) == *"$root/models/local.basalt"* ]]
+[[ $(bash "$root/start.sh" </dev/null) == *"Control Panel (rieng tu)"*"$root/models/local.basalt"* ]]
 if bash "$root/start.sh" export 2>/dev/null; then exit 1; fi
 [[ ! -e "$HOME/basalt" && ! -e "$tmp/.basalt-config" ]]
 nvidia-smi() { echo 12.0; }

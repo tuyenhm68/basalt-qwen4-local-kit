@@ -1,0 +1,129 @@
+"""Loopback-only control panel. Its lifetime follows the foreground launcher."""
+import contextlib
+import hmac
+import http.client
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import socket
+import subprocess
+import sys
+import threading
+
+
+def lan_addresses():
+    addresses = set()
+    if sys.platform.startswith("linux"):
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            addresses.update(subprocess.check_output(["hostname", "-I"], timeout=2,
+                             stderr=subprocess.DEVNULL, text=True).split())
+    if not addresses:
+        with contextlib.suppress(OSError):
+            addresses.update(socket.gethostbyname_ex(socket.gethostname())[2])
+    nets = [ipaddress.ip_network(c) for c in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+    return sorted(a for a in addresses if any(ipaddress.ip_address(a) in net for net in nets))
+
+
+def models(port, key):
+    # Never forward credentials to a proxy or follow a redirect.
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+    try:
+        conn.request("GET", "/v1/models", headers={"Authorization": "Bearer " + key})
+        response = conn.getresponse()
+        if response.status in (401, 403):
+            return "unauthorized", []
+        if response.status == 200:
+            data = json.loads(response.read(1024 * 1024))
+            ids = [m["id"] for m in data["data"] if isinstance(m, dict) and isinstance(m.get("id"), str)]
+            if ids:
+                return "ready", ids
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):
+        pass
+    finally:
+        conn.close()
+    return "waiting", []
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, code, data=None):
+        body = data if isinstance(data, bytes) else json.dumps(data).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html; charset=utf-8" if isinstance(data, bytes) else "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; "
+                         "style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path != "/" or self.headers.get("Host") != self.server.host:
+            return self.reply(403)
+        self.reply(200, self.server.page)
+
+    def do_POST(self):
+        panel = self.server
+        if (self.headers.get("Host") != panel.host or self.headers.get("Origin") != "http://" + panel.host
+                or not hmac.compare_digest(self.headers.get("Authorization", "").encode(),
+                                           ("Bearer " + panel.token).encode())):
+            return self.reply(403)
+        if self.path == "/key":
+            return self.reply(200, panel.key)
+        if self.path != "/status":
+            return self.reply(404)
+        state, ids = models(panel.api_port, panel.key)
+        self.reply(200, dict(state=state, models=ids, urls=panel.urls))
+
+
+class Panel(ThreadingHTTPServer):
+    allow_reuse_address = False
+
+    def __init__(self, api_port, key, port=8089):
+        self.page = Path(__file__).with_name("local_panel.html").read_bytes()
+        self.api_port, self.key = api_port, key
+        self.urls = [f"http://{ip}:{api_port}/v1" for ip in ["127.0.0.1", *lan_addresses()]]
+        self.token = secrets.token_urlsafe(32)
+        super().__init__(("127.0.0.1", port), Handler)
+        self.host = f"127.0.0.1:{self.server_port}"
+
+
+def main(launcher):
+    if os.name == "nt":
+        text = Path(launcher).read_text(encoding="utf-8-sig", errors="replace")
+        settings = dict(re.findall(r'(?im)^\s*set\s+"(MY_API_KEY|PORT)=([^"\r\n]*)"', text))
+        cmd = [str(Path(os.environ["SystemRoot"]) / "System32/cmd.exe"), "/d", "/c", launcher]
+    else:
+        settings = os.environ
+        cmd = ["bash", launcher]
+    key = settings.get("MY_API_KEY", "")
+    port = int(settings.get("PORT") or 8080)
+    if not key or key == "CHANGE-ME-BEFORE-LAN-USE" or port == 8089:
+        print("Bo qua Control Panel. Kiem tra API key va cong Basalt.", flush=True)
+        return subprocess.call(cmd)
+    try:
+        panel = Panel(port, key)
+    except OSError:
+        print("Control Panel khong kha dung. Kiem tra cong 8089 va kit/local_panel.html.", flush=True)
+        return subprocess.call(cmd)
+    with panel:
+        threading.Thread(target=panel.serve_forever, daemon=True).start()
+        print(f"Control Panel (rieng tu): http://{panel.host}/#{panel.token}", flush=True)
+        try:
+            return subprocess.call(cmd)
+        finally:
+            panel.shutdown()
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1]))
+    except KeyboardInterrupt:
+        sys.exit(130)

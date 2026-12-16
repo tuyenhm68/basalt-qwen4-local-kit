@@ -404,15 +404,16 @@ echo.
   --kv k8v4 ^
   --max-context %MAX_CONTEXT% ^
   --ple-io %PLE_IO%
-
-pause
+exit /b %ERRORLEVEL%
 "@
 [System.IO.File]::WriteAllText($StartBatPath, ($BatContent -replace "`r?`n", "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
 
-$src = Join-Path $PSScriptRoot '..\start.bat'
-$dst = Join-Path $InstallDir 'start.bat'
-if ((Test-Path -LiteralPath $src) -and [IO.Path]::GetFullPath($src) -ne [IO.Path]::GetFullPath($dst)) {
-    Copy-Item -LiteralPath $src -Destination $dst -Force
+foreach ($name in 'start.bat','kit\local_panel.py','kit\local_panel.html') {
+    $src = Join-Path $PSScriptRoot "..\$name"
+    $dst = Join-Path $InstallDir $name
+    if ((Test-Path -LiteralPath $src) -and [IO.Path]::GetFullPath($src) -ne [IO.Path]::GetFullPath($dst)) {
+        Copy-Item -LiteralPath $src -Destination $dst -Force
+    }
 }
 
 Write-Host "[6/7] Kiem tra model Qwen4..."

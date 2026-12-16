@@ -1,4 +1,5 @@
 """Offline direct startup test."""
+import sys
 import shutil
 import subprocess
 import tempfile
@@ -28,5 +29,13 @@ Set-Content kit/Start-Qwen4.bat -Encoding ascii -Value '@echo server %BASALT_CHE
     assert "server" not in run("export", code=2)
     (root / "kit/Start-Qwen4.bat").rename(root / "Start-Qwen4.bat")
     assert run() == "server 0"
+    repo = Path(__file__).resolve().parents[1]
+    for name in ("local_panel.py", "local_panel.html"):
+        shutil.copy(repo / "kit" / name, root / "kit")
+    (root / "kit/Find-Conda.ps1").write_text("'" + sys.executable.replace("'", "''") + "'")
+    (root / "kit/Start-Qwen4.bat").write_text(
+        '@echo off\nset "MY_API_KEY=test-only"\nset "PORT=8892"\necho server\nexit /b 0\n')
+    result = run()
+    assert "Control Panel (rieng tu)" in result and result.endswith("server") and "test-only" not in result
     assert run("install") == "installed"
     print("PASS Windows direct startup, first install and legacy launcher")
