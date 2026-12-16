@@ -20,6 +20,18 @@ from aiohttp.test_utils import TestServer
 
 
 class Sharing(unittest.IsolatedAsyncioTestCase):
+    async def test_local_check(self):
+        with patch.object(sys, "argv", ["gateway", "check"]), patch.object(
+            g, "local_settings", return_value=(self.server.port, "private")
+        ), patch.object(g, "dependencies") as deps:
+            await asyncio.to_thread(g.main)
+            deps.assert_not_called()
+        with self.assertRaisesRegex(RuntimeError, "API key"):
+            await asyncio.to_thread(g.check_server, self.server.port, "wrong")
+        with patch.object(g.http.client.HTTPConnection, "request", side_effect=ConnectionRefusedError):
+            with self.assertRaisesRegex(RuntimeError, "127.0.0.1:8091/v1/models"):
+                g.check_server(8091, "private")
+
     async def asyncSetUp(self):
         self.auth = {"Authorization": "Bearer " + "x"*40}
         self.received = []

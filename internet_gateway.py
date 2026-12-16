@@ -94,12 +94,30 @@ def local_settings():
 
 
 def check_server(port, key):
+    url = f"http://127.0.0.1:{port}/v1/models"
+    try:
+        _probe_server(port, key)
+    except ConnectionRefusedError as exc:
+        start = "Start-Qwen4.bat" if os.name == "nt" else "bash start_qwen4.sh"
+        raise RuntimeError(
+            f"Basalt tu choi ket noi tai {url}. Chay {start} trong cua so khac, "
+            "doi server san sang va giu cua so do mo. Neu dung cong khac, dat BASALT_LOCAL_PORT."
+        ) from exc
+    except (OSError, http.client.HTTPException, ValueError) as exc:
+        raise RuntimeError(f"Khong doc duoc phan hoi Basalt tai {url} ({type(exc).__name__}).") from exc
+
+
+def _probe_server(port, key):
     for auth, expected in (({}, (401, 403)), ({"Authorization": "Bearer " + key}, (200,))):
         with contextlib.closing(http.client.HTTPConnection("127.0.0.1", port, timeout=8)) as conn:
             conn.request("GET", "/v1/models", headers=auth)
             res = conn.getresponse()
             if res.status not in expected:
-                raise RuntimeError("Basalt phai bat xac thuc va dung dung API key.")
+                if auth and res.status in (401, 403):
+                    raise RuntimeError("Basalt tu choi API key noi bo.")
+                if not auth and res.status == 200:
+                    raise RuntimeError("Can bat xac thuc API key tren Basalt.")
+                raise RuntimeError(f"Basalt cong {port} tra ve HTTP {res.status} tai /v1/models.")
             if auth and not json.loads(res.read()).get("data"):
                 raise RuntimeError("Basalt chua co model.")
 
@@ -426,13 +444,13 @@ def control(action):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", nargs="?", choices=("quick", "named", "status", "stop"))
+    parser.add_argument("action", nargs="?", choices=("quick", "named", "status", "stop", "check"))
     parser.add_argument("--hostname")
     args = parser.parse_args()
     mode = args.action
     if not mode:
-        choice = input("1. Quick (khong SSE)\n2. Named (SSE)\n3. Trang thai\n4. Dung\n0. Thoat\nChon: ").strip()
-        mode = {"1": "quick", "2": "named", "3": "status", "4": "stop"}.get(choice)
+        choice = input("1. Quick (khong SSE)\n2. Named (SSE)\n3. Trang thai\n4. Dung\n5. Kiem tra Basalt\n0. Thoat\nChon: ").strip()
+        mode = {"1": "quick", "2": "named", "3": "status", "4": "stop", "5": "check"}.get(choice)
         if not mode:
             return
     if mode in ("stop", "status"):
@@ -441,6 +459,9 @@ def main():
         raise ValueError("--hostname chi dung cho Named Tunnel.")
     port, key = local_settings()
     check_server(port, key)
+    if mode == "check":
+        print(f"Basalt 127.0.0.1:{port} OK. API key hop le, da nhan danh sach model.")
+        return
     share_key = os.environ.get("BASALT_SHARE_KEY", "")
     if not share_key:
         if not sys.stdin.isatty() or not sys.stdout.isatty():

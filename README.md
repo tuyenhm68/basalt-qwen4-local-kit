@@ -135,6 +135,8 @@ bash ./download_model.sh
 
 Sharing is **off by default**. Start Basalt first and wait until the model is ready. From the installation folder, double-click `Export-URL.bat` on Windows or run `bash export_url.sh` on Ubuntu. The first run downloads the optional HTTP dependencies and a [checksum-verified cloudflared binary](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.0) into `~/.basalt-share`. You do not need to open a router port.
 
+Run `bash export_url.sh check` or `Export-URL.bat check` to verify local authentication and the model list without opening a tunnel. If the connection is refused, keep Basalt running in a separate terminal and check its port (default 8080). Set `BASALT_LOCAL_PORT` if needed.
+
 | Menu | Use | Client setting |
 |---|---|---|
 | 1. [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) | Temporary test URL without a domain or account. The address changes on restart. | Set `"stream": false`. Quick Tunnels do not support SSE. |
