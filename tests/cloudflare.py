@@ -56,6 +56,34 @@ http.server.HTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_fo
                 self.assertEqual(share.call_count, 2)
 
 
+class Shortcuts(unittest.TestCase):
+    def test_keys_and_addresses(self):
+        for mode in ("quick", "named"):
+            gw = g.Gateway(None, 8091, "admin-secret", "internet-secret", mode)
+            capture = io.StringIO()
+            with contextlib.redirect_stdout(capture), patch.object(capture, "isatty", return_value=True), \
+                    patch.object(sys.stdin, "isatty", return_value=True), \
+                    patch.object(g, "lan_addresses", return_value=["192.168.1.9"]), \
+                    patch.object(g, "copy_clipboard", return_value=True) as copy:
+                def press(action):
+                    g.handle_shortcut(action, gw, "https://example.com/v1")
+                press("")
+                copy.assert_called_with("internet-secret")
+                press("c")
+                copy.assert_called_with("https://example.com/v1")
+                press("l")
+                press("r")
+                self.assertNotEqual(gw.key, "internet-secret")
+                press("a")
+                copy.assert_called_with("admin-secret")
+                copy.return_value = False
+                press("a")
+                press("k")
+            self.assertIn("http://192.168.1.9:8091", capture.getvalue())
+            self.assertIn(gw.key, capture.getvalue())
+            self.assertNotIn("admin-secret", capture.getvalue())
+
+
 class Sharing(unittest.IsolatedAsyncioTestCase):
     async def test_local_check(self):
         with patch.object(sys, "argv", ["gateway", "check"]), patch.object(

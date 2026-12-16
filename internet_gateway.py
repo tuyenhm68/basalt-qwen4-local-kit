@@ -6,6 +6,8 @@ import getpass
 import hashlib
 import hmac
 import http.client
+import ipaddress
+import socket
 import json
 import logging
 import signal
@@ -220,6 +222,7 @@ def external_media(obj):
 class Gateway:
     def __init__(self, session, port, local_key, public_key, mode):
         self.session = session
+        self.port = port
         self.origin = f"http://127.0.0.1:{port}"
         self.local_key = local_key
         self.key = public_key
@@ -400,17 +403,58 @@ def read_controls(queue, loop):
 
 def copy_clipboard(value):
     if os.name == "nt":
-        cmd = ["clip.exe"]
-    elif shutil.which("wl-copy"):
-        cmd = ["wl-copy"]
-    elif shutil.which("xclip"):
-        cmd = ["xclip", "-selection", "clipboard"]
+        commands = [[str(Path(os.environ["SystemRoot"]) / "System32/clip.exe")]]
     else:
-        return False
-    try:
-        return subprocess.run(cmd, input=value.encode("ascii"), timeout=3).returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
+        commands = []
+        if os.getenv("WAYLAND_DISPLAY") and shutil.which("wl-copy"):
+            commands.append(["wl-copy"])
+        if os.getenv("DISPLAY") and shutil.which("xclip"):
+            commands.append(["xclip", "-selection", "clipboard"])
+    for cmd in commands:
+        try:
+            if subprocess.run(cmd, input=value.encode("ascii"), timeout=3,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+                return True
+        except (OSError, subprocess.TimeoutExpired, UnicodeEncodeError):
+            continue
+    return False
+
+
+def lan_addresses():
+    addresses = set()
+    if sys.platform.startswith("linux"):
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            addresses.update(subprocess.check_output(["hostname", "-I"], timeout=3,
+                             stderr=subprocess.DEVNULL, text=True).split())
+    if not addresses:
+        with contextlib.suppress(OSError):
+            addresses.update(socket.gethostbyname_ex(socket.gethostname())[2])
+    networks = [ipaddress.ip_network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+    return sorted(addr for addr in addresses if any(ipaddress.ip_address(addr) in net for net in networks))
+
+
+def handle_shortcut(action, gateway, url):
+    if action == "c":
+        print("Da copy URL." if copy_clipboard(url) else url, flush=True)
+    elif action == "r":
+        gateway.key = secrets.token_urlsafe(32)
+        print("Da doi Internet API key. Nhan Enter de copy.", flush=True)
+    elif sys.stdin.isatty() and sys.stdout.isatty():
+        if action == "":
+            print("Da copy Internet API key." if copy_clipboard(gateway.key) else
+                  "Khong copy duoc. Nhan K va Enter de xem Internet API key.", flush=True)
+        elif action == "a":
+            print("Da copy Admin API key. Chi dung cho Basalt UI noi bo." if copy_clipboard(gateway.local_key)
+                  else "Khong copy duoc Admin API key. Kiem tra clipboard (Ubuntu: wl-copy hoac xclip).", flush=True)
+        elif action == "k":
+            print("Internet API key:", gateway.key, flush=True)
+        elif action == "l":
+            print("Basalt UI (may nay):", gateway.origin, flush=True)
+            addresses = lan_addresses()
+            for addr in addresses:
+                print(f"Basalt UI (LAN): http://{addr}:{gateway.port}", flush=True)
+            if not addresses:
+                print("Khong tim thay IPv4 LAN. Kiem tra ipconfig hoac ip addr.", flush=True)
 
 
 def show_connection(mode, url, key):
@@ -418,9 +462,9 @@ def show_connection(mode, url, key):
     if mode == "quick" and sys.platform.startswith("linux") and sys.stdin.isatty() and sys.stdout.isatty():
         if not os.getenv("BASALT_SHARE_KEY"):
             print("Internet API key:", key)
-        print("Enter: copy key | C: copy URL | K: xem key | R: doi key | S: dung (nhan Enter)", flush=True)
-    else:
-        print("K: xem key | C: copy URL | R: doi key | S: dung (nhan Enter)", flush=True)
+    print("Enter: copy Internet API key | A: copy Admin API key | C: copy URL\n"
+          "L: xem dia chi Basalt UI | K: xem Internet key | R: doi Internet key | S: dung\n"
+          "Nhan Enter sau moi chu cai.", flush=True)
 
 
 async def serve(mode, host, token, port, key, share_key, binary):
@@ -487,20 +531,9 @@ async def tunnel(gateway, binary, host, token):
                 action = await asyncio.wait_for(controls.get(), 0.5)
             except TimeoutError:
                 continue
-            if action == "" and gateway.mode == "quick" and sys.platform.startswith("linux") and sys.stdout.isatty():
-                if copy_clipboard(gateway.key):
-                    print("Da copy Internet API key.")
-                else:
-                    print("Khong co clipboard. Nhan K va Enter de xem key.")
             if action == "s":
                 break
-            if action == "c":
-                print("Da copy URL." if copy_clipboard(url) else url, flush=True)
-            if action == "r":
-                gateway.key = secrets.token_urlsafe(32)
-                print("Da doi key cho phien nay. Nhan K va Enter de xem.", flush=True)
-            if action == "k" and sys.stdout.isatty():
-                print("Internet API key:", gateway.key, flush=True)
+            await asyncio.to_thread(handle_shortcut, action, gateway, url)
     finally:
         if proc.returncode is None:
             with contextlib.suppress(ProcessLookupError):

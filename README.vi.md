@@ -155,7 +155,7 @@ Chạy `bash export_url.sh check` hoặc `Export-URL.bat check` để kiểm tra
 
 ### Kết nối và dừng chia sẻ
 
-Giữ cửa sổ Export URL mở. Gõ một chữ rồi nhấn Enter. **C** sao chép URL (Ubuntu cần `wl-copy` hoặc `xclip`, nếu thiếu sẽ in URL). **K** hiện khóa Internet tại máy chủ. **R** đổi khóa cho các yêu cầu mới trong phiên này. **S** dừng chia sẻ. Bạn cũng có thể dùng `Stop-Export.bat` hoặc `bash stop_export.sh` trong cùng thư mục cài.
+Trong cả Quick và Named, nhấn **Enter** để sao chép khóa Internet. Với các phím khác, gõ chữ rồi nhấn Enter. **A** sao chép khóa quản trị nội bộ mà không hiện khóa trên màn hình. **L** liệt kê địa chỉ Basalt UI trên máy và các địa chỉ LAN có thể dùng. Chỉ dùng khóa quản trị với Basalt UI nội bộ của bạn. **C** sao chép URL công khai. **K** hiện khóa Internet. **R** chỉ đổi khóa Internet. **S** dừng chia sẻ. Ubuntu cần phiên đồ họa có `wl-copy` hoặc `xclip` để sao chép vào clipboard. Bạn cũng có thể dùng `Stop-Export.bat` hoặc `bash stop_export.sh` trong cùng thư mục cài.
 
 Trong ứng dụng tương thích OpenAI, nhập Base URL hiển thị, gồm cả `/v1`. Dùng **khóa Internet** làm API key. Giữ kín khóa Basalt nội bộ và token Cloudflare. Gọi `GET /v1/models` để lấy tên model. Khi dùng `ask` từ xa, đặt `ASK_URL` thành địa chỉ đầy đủ kết thúc bằng `/v1/chat/completions` và `ASK_KEY` thành khóa Internet. Cả hai script tự tắt streaming cho Quick Tunnel. Có thể đặt `ASK_STREAM=0` để dùng JSON ở địa chỉ khác.
 
