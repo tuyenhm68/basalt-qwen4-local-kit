@@ -12,4 +12,9 @@ if [[ -f "$here/.basalt-config" ]]; then
 fi
 export BASALT_LOCAL_KEY="${BASALT_LOCAL_KEY:-${MY_API_KEY:-}}"
 export BASALT_LOCAL_PORT="${BASALT_LOCAL_PORT:-${PORT:-8080}}"
+if (( $# == 0 )); then
+    set -- quick --start
+elif [[ $1 == quick ]]; then
+    set -- "$@" --start
+fi
 exec "$PY_BIN" -I -B "$here/internet_gateway.py" "$@"

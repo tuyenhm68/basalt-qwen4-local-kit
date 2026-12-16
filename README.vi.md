@@ -133,9 +133,11 @@ bash ./download_model.sh
 <a id="cloudflare"></a>
 ## Xuất URL qua Cloudflare
 
-Tính năng chia sẻ **mặc định tắt**. Khởi động Basalt và đợi model sẵn sàng. Trong thư mục cài đặt, nhấp đúp `Export-URL.bat` trên Windows hoặc chạy `bash export_url.sh` trên Ubuntu. Lần đầu sử dụng, script tải thư viện HTTP và [cloudflared có kiểm tra SHA-256](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.0) vào `~/.basalt-share`. Bạn không cần mở cổng trên modem.
+Tính năng chia sẻ **mặc định tắt**. Trong thư mục cài đặt, nhấp đúp `Export-URL.bat` trên Windows hoặc chạy `bash export_url.sh` trên Ubuntu. Lần đầu sử dụng, script tải thư viện HTTP và [cloudflared có kiểm tra SHA-256](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.0) vào `~/.basalt-share`. Bạn không cần mở cổng trên modem.
 
-Trên Ubuntu, chỉ cần chạy `bash export_url.sh quick --start` trong một cửa sổ. Với Named Tunnel, dùng `bash export_url.sh named --start --hostname ai.example.com`. Script dùng lại server đang chạy hoặc khởi động Basalt như bình thường (bao gồm truy cập LAN) và chờ tối đa 5 phút. Nhấn S rồi Enter để dừng chia sẻ. Script chỉ tắt server do chính nó khởi động.
+Trên Windows, nhấp đúp `Export-URL.bat` rồi chọn Quick hoặc Named. Nếu Basalt chưa chạy, công cụ mở `Start-Qwen4.bat` trong cùng cửa sổ với cấu hình LAN hiện tại và chờ tối đa 5 phút. Nhấn S rồi Enter để dừng tunnel và server do công cụ khởi động. Server đã chạy từ trước vẫn hoạt động. Các mục kiểm tra, xem trạng thái và dừng không khởi động Basalt.
+
+Trên Ubuntu, chạy `bash export_url.sh` để mở thẳng Quick Tunnel. Terminal tương tác hiển thị URL cùng khóa Internet vừa tạo. Nhấn **Enter** để sao chép khóa bằng `wl-copy` hoặc `xclip`, hoặc chọn khóa để sao chép thủ công. Khóa đặt sẵn chỉ hiện khi nhấn **K** rồi Enter. Tránh chia sẻ màn hình có khóa. Với Named Tunnel, dùng `bash export_url.sh named --start --hostname ai.example.com`. Script dùng lại server đang chạy hoặc khởi động Basalt như bình thường (bao gồm truy cập LAN) và chờ tối đa 5 phút. Nhấn S rồi Enter để dừng chia sẻ. Script chỉ tắt server do chính nó khởi động.
 
 Chạy `bash export_url.sh check` hoặc `Export-URL.bat check` để kiểm tra xác thực và danh sách model mà không mở tunnel. Nếu kết nối bị từ chối, hãy giữ Basalt chạy ở cửa sổ khác và kiểm tra cổng server (mặc định 8080). Đặt `BASALT_LOCAL_PORT` nếu dùng cổng khác.
 
@@ -148,12 +150,12 @@ Chạy `bash export_url.sh check` hoặc `Export-URL.bat check` để kiểm tra
 
 1. Trong bảng điều khiển Cloudflare, tạo **một tunnel riêng** dùng trình kết nối cloudflared. Chỉ dùng tunnel do bạn quản lý vì cấu hình từ xa quyết định dịch vụ nội bộ nào Cloudflare có thể truy cập.
 2. Thêm tuyến **Published application**, ví dụ `ai.example.com`. Chọn **HTTP** rồi nhập `127.0.0.1:18088` vào ô dịch vụ. Để trống đường dẫn. **Tuyệt đối không trỏ tới cổng 8080 của Basalt** vì sẽ bỏ qua gateway và làm lộ giao diện quản trị.
-3. Chỉ sao chép token của tunnel trong lệnh thiết lập do Cloudflare cung cấp. Bộ công cụ sẽ tự chạy cloudflared. Chọn mục 2, nhập tên miền không kèm giao thức hoặc đường dẫn, rồi dán token vào ô nhập ẩn. Giữ token trên máy chủ.
+3. Chỉ sao chép token của tunnel trong lệnh thiết lập do Cloudflare cung cấp. Bộ công cụ sẽ tự chạy cloudflared. Trên Windows chọn mục 2, nhập tên miền không kèm giao thức hoặc đường dẫn, rồi dán token vào ô nhập ẩn. Giữ token trên máy chủ.
 4. Đợi dòng **Base URL**. Script gửi yêu cầu không kèm khóa và kiểm tra mã nhận diện riêng trong phản hồi để xác nhận đúng gateway. Chuyển hướng, trang đăng nhập Cloudflare Access và thử thách trình duyệt sẽ chặn bước kiểm tra này.
 
 ### Kết nối và dừng chia sẻ
 
-Giữ cửa sổ Export URL mở. Gõ một chữ rồi nhấn Enter. **C** sao chép URL (Ubuntu cần `wl-copy` hoặc `xclip`, nếu thiếu sẽ in URL). **K** hiện khóa Internet tại máy chủ. **R** đổi khóa cho các yêu cầu mới trong phiên này. **S** dừng chia sẻ. Bạn cũng có thể dùng `Stop-Export.bat` hoặc `bash stop_export.sh` trong cùng thư mục cài. Basalt nội bộ vẫn chạy.
+Giữ cửa sổ Export URL mở. Gõ một chữ rồi nhấn Enter. **C** sao chép URL (Ubuntu cần `wl-copy` hoặc `xclip`, nếu thiếu sẽ in URL). **K** hiện khóa Internet tại máy chủ. **R** đổi khóa cho các yêu cầu mới trong phiên này. **S** dừng chia sẻ. Bạn cũng có thể dùng `Stop-Export.bat` hoặc `bash stop_export.sh` trong cùng thư mục cài.
 
 Trong ứng dụng tương thích OpenAI, nhập Base URL hiển thị, gồm cả `/v1`. Dùng **khóa Internet** làm API key. Giữ kín khóa Basalt nội bộ và token Cloudflare. Gọi `GET /v1/models` để lấy tên model. Khi dùng `ask` từ xa, đặt `ASK_URL` thành địa chỉ đầy đủ kết thúc bằng `/v1/chat/completions` và `ASK_KEY` thành khóa Internet. Cả hai script tự tắt streaming cho Quick Tunnel. Có thể đặt `ASK_STREAM=0` để dùng JSON ở địa chỉ khác.
 

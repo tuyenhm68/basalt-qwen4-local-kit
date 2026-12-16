@@ -133,9 +133,11 @@ bash ./download_model.sh
 <a id="cloudflare"></a>
 ## Export URL with Cloudflare
 
-Sharing is **off by default**. Start Basalt first and wait until the model is ready. From the installation folder, double-click `Export-URL.bat` on Windows or run `bash export_url.sh` on Ubuntu. The first run downloads the optional HTTP dependencies and a [checksum-verified cloudflared binary](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.0) into `~/.basalt-share`. You do not need to open a router port.
+Sharing is **off by default**. From the installation folder, double-click `Export-URL.bat` on Windows or run `bash export_url.sh` on Ubuntu. The first run downloads the optional HTTP dependencies and a [checksum-verified cloudflared binary](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.0) into `~/.basalt-share`. You do not need to open a router port.
 
-On Ubuntu, run `bash export_url.sh quick --start` in one terminal. For Named Tunnel use `bash export_url.sh named --start --hostname ai.example.com`. The script reuses an existing server or launches the normal Basalt server (including LAN access) and waits up to five minutes. Press S then Enter to stop sharing. Only a server started by this command is stopped.
+On Windows, double-click `Export-URL.bat` and choose Quick or Named. If Basalt is offline, the tool runs `Start-Qwen4.bat` in the same console with its usual LAN settings and waits up to five minutes. Press S then Enter to stop the tunnel and the server it launched. An existing server stays running. Check, status and stop never launch Basalt.
+
+On Ubuntu, run `bash export_url.sh` to start Quick Tunnel directly. The interactive terminal shows the URL and newly generated Internet key together. Press **Enter** to copy the key with `wl-copy` or `xclip`, or select it manually. A preset key stays hidden until you press **K** then Enter. Keep the terminal private. For Named Tunnel use `bash export_url.sh named --start --hostname ai.example.com`. The script reuses an existing server or launches the normal Basalt server (including LAN access) and waits up to five minutes. Press S then Enter to stop sharing. Only a server started by this command is stopped.
 
 Run `bash export_url.sh check` or `Export-URL.bat check` to verify local authentication and the model list without opening a tunnel. If the connection is refused, keep Basalt running in a separate terminal and check its port (default 8080). Set `BASALT_LOCAL_PORT` if needed.
 
@@ -148,12 +150,12 @@ Run `bash export_url.sh check` or `Export-URL.bat check` to verify local authent
 
 1. In the Cloudflare dashboard, create a **dedicated Cloudflare Tunnel** using the cloudflared connector. Use only a tunnel you control. Its remote configuration determines which local services Cloudflare can reach.
 2. Add a **Published application** route, for example `ai.example.com`. Select **HTTP** and enter `127.0.0.1:18088` as the service. Leave the path blank. **Never point it to Basalt port 8080**. That would bypass the gateway and expose the dashboard.
-3. Copy only the tunnel token from the connector setup command. The kit starts its own connector. Select option 2, enter the hostname without a scheme or path, then paste the token at the hidden prompt. Keep the token on the host.
+3. Copy only the tunnel token from the connector setup command. The kit starts its own connector. On Windows select option 2, enter the hostname without a scheme or path, then paste the token at the hidden prompt. Keep the token on the host.
 4. Wait for **Base URL**. The launcher verifies the public route using an unauthenticated request and a unique response header. Redirects, Cloudflare Access sign-in pages and browser challenges block this check.
 
 ### Connect and stop
 
-Keep the export terminal open. Type a letter and press Enter. **C** copies the URL (Ubuntu needs `wl-copy` or `xclip`, otherwise the URL is printed). **K** reveals the Internet key locally. **R** rotates it for new requests in this session. **S** stops sharing. You can also use `Stop-Export.bat` or `bash stop_export.sh` in the same installation. The local server stays running.
+Keep the export terminal open. Type a letter and press Enter. **C** copies the URL (Ubuntu needs `wl-copy` or `xclip`, otherwise the URL is printed). **K** reveals the Internet key locally. **R** rotates it for new requests in this session. **S** stops sharing. You can also use `Stop-Export.bat` or `bash stop_export.sh` in the same installation.
 
 Set the OpenAI-compatible client's base URL to the displayed address including `/v1`. Use the **Internet key** as its API key. The local Basalt key and Cloudflare tunnel token must stay private. Use `GET /v1/models` to retrieve the model ID. To use the bundled `ask` scripts remotely, set `ASK_URL` to the full address ending in `/v1/chat/completions` and `ASK_KEY` to the Internet key. Both scripts automatically disable streaming for Quick Tunnel. Set `ASK_STREAM=0` to force JSON elsewhere.
 

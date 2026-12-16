@@ -4,6 +4,7 @@ import contextlib
 import io
 import os
 from pathlib import Path
+import socket
 import sys
 import tempfile
 import unittest
@@ -17,6 +18,42 @@ if __name__ == "__main__":
     g.dependencies()
 from aiohttp import ClientSession, web
 from aiohttp.test_utils import TestServer
+
+
+@unittest.skipUnless(os.name == "nt", "Windows batch launcher")
+class WindowsLauncher(unittest.TestCase):
+    def test_auto_start_and_reuse(self):
+        with tempfile.TemporaryDirectory(prefix="Basalt test ") as folder:
+            root = Path(folder)
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1", 0))
+                port = sock.getsockname()[1]
+            (root / "Start-Qwen4.bat").write_text(
+                f'@echo off\nset "PORT={port}"\nset "MY_API_KEY=private"\n'
+                '"%TEST_PYTHON%" -B mock_server.py\n')
+            (root / "mock_server.py").write_text("""
+import http.server, os
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200 if self.headers.get("Authorization") == "Bearer private" else 401)
+        self.end_headers()
+        self.wfile.write(b'{"data":[1]}')
+http.server.HTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_forever()
+""")
+            def verify(*args):
+                with patch.object(g.subprocess, "Popen") as launch:
+                    with g.local_server(port, "private", True):
+                        launch.assert_not_called()
+                g.check_server(port, "private")
+
+            with patch.object(g, "ROOT", root), patch.dict(os.environ, TEST_PYTHON=sys.executable,
+                    BASALT_LOCAL_PORT="", BASALT_LOCAL_KEY=""), patch.object(g, "share", side_effect=verify) as share:
+                for mode in ("quick", "named"):
+                    with patch.object(sys, "argv", ["gateway", mode]):
+                        g.main()
+                    with self.assertRaises(g.ServerOffline):
+                        g.check_server(port, "private")
+                self.assertEqual(share.call_count, 2)
 
 
 class Sharing(unittest.IsolatedAsyncioTestCase):

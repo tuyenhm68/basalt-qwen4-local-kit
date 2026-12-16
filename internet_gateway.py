@@ -112,18 +112,28 @@ def local_server(port, key, start):
         yield
         return
 
-    launcher = ROOT / "start_qwen4.sh"
-    if not launcher.is_file():
-        launcher = ROOT / "ubuntu/start_qwen4.sh"
-    if not launcher.is_file():
-        raise RuntimeError("Khong tim thay start_qwen4.sh trong thu muc cai dat.")
+    if os.name == "nt":
+        launcher = next((ROOT / name for name in ("Start-Qwen4.bat", "run_qwen.bat")
+                         if (ROOT / name).is_file()), None)
+        if not launcher:
+            raise RuntimeError("Khong tim thay Start-Qwen4.bat. Hay chay install.bat.")
+        command = [str(Path(os.environ["SystemRoot"]) / "System32/cmd.exe"),
+                   "/d", "/c", ".\\" + launcher.name]
+        options = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+    else:
+        launcher = ROOT / "start_qwen4.sh"
+        if not launcher.is_file():
+            launcher = ROOT / "ubuntu/start_qwen4.sh"
+        if not launcher.is_file():
+            raise RuntimeError("Khong tim thay start_qwen4.sh trong thu muc cai dat.")
+        command = ["bash", str(launcher)]
+        options = {"start_new_session": True}
     env = os.environ.copy()
     for name in ("TUNNEL_TOKEN", "BASALT_SHARE_KEY"):
         env.pop(name, None)
     env["PORT"] = str(port)
     print(f"Dang khoi dong Basalt tren cong {port}...", flush=True)
-    child = subprocess.Popen(["bash", str(launcher)], env=env, stdin=subprocess.DEVNULL,
-                             start_new_session=True)
+    child = subprocess.Popen(command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, **options)
     try:
         deadline = time.monotonic() + 300
         while True:
@@ -138,7 +148,16 @@ def local_server(port, key, start):
                 time.sleep(1)
         yield
     finally:
-        if child.poll() is None:
+        if child.poll() is None and os.name == "nt":
+            # The batch launcher owns the server and its engine subprocesses.
+            taskkill = Path(os.environ["SystemRoot"]) / "System32/taskkill.exe"
+            result = subprocess.run([str(taskkill), "/PID", str(child.pid), "/T", "/F"],
+                                    stdout=subprocess.DEVNULL)
+            if result.returncode and child.poll() is None:
+                print("Khong dung duoc Basalt. Kiem tra Task Manager.", file=sys.stderr)
+            else:
+                child.wait(timeout=10)
+        elif child.poll() is None:
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(child.pid, signal.SIGTERM)
             try:
@@ -379,7 +398,7 @@ def read_controls(queue, loop):
         loop.call_soon_threadsafe(queue.put_nowait, line.decode(errors="ignore").strip().lower())
 
 
-def copy_url(url):
+def copy_clipboard(value):
     if os.name == "nt":
         cmd = ["clip.exe"]
     elif shutil.which("wl-copy"):
@@ -389,9 +408,19 @@ def copy_url(url):
     else:
         return False
     try:
-        return subprocess.run(cmd, input=url.encode("ascii"), timeout=3).returncode == 0
+        return subprocess.run(cmd, input=value.encode("ascii"), timeout=3).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
+
+
+def show_connection(mode, url, key):
+    print(f"Base URL: {url}", flush=True)
+    if mode == "quick" and sys.platform.startswith("linux") and sys.stdin.isatty() and sys.stdout.isatty():
+        if not os.getenv("BASALT_SHARE_KEY"):
+            print("Internet API key:", key)
+        print("Enter: copy key | C: copy URL | K: xem key | R: doi key | S: dung (nhan Enter)", flush=True)
+    else:
+        print("K: xem key | C: copy URL | R: doi key | S: dung (nhan Enter)", flush=True)
 
 
 async def serve(mode, host, token, port, key, share_key, binary):
@@ -448,7 +477,7 @@ async def tunnel(gateway, binary, host, token):
                 if url and await verify_route(url, gateway.probe):
                     ready = True
                     status.write_text(url)
-                    print(f"Base URL: {url}\nK: xem key | C: copy URL | R: doi key | S: dung (nhan Enter)", flush=True)
+                    show_connection(gateway.mode, url, gateway.key)
                     if sys.stdin.isatty():
                         threading.Thread(target=read_controls, args=(controls, loop), daemon=True).start()
                 else:
@@ -458,10 +487,15 @@ async def tunnel(gateway, binary, host, token):
                 action = await asyncio.wait_for(controls.get(), 0.5)
             except TimeoutError:
                 continue
+            if action == "" and gateway.mode == "quick" and sys.platform.startswith("linux") and sys.stdout.isatty():
+                if copy_clipboard(gateway.key):
+                    print("Da copy Internet API key.")
+                else:
+                    print("Khong co clipboard. Nhan K va Enter de xem key.")
             if action == "s":
                 break
             if action == "c":
-                print("Da copy URL." if copy_url(url) else url, flush=True)
+                print("Da copy URL." if copy_clipboard(url) else url, flush=True)
             if action == "r":
                 gateway.key = secrets.token_urlsafe(32)
                 print("Da doi key cho phien nay. Nhan K va Enter de xem.", flush=True)
@@ -504,7 +538,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("action", nargs="?", choices=("quick", "named", "status", "stop", "check"))
     parser.add_argument("--hostname")
-    parser.add_argument("--start", action="store_true", help="Ubuntu: tu khoi dong Basalt neu can")
+    parser.add_argument("--start", action="store_true", default=os.name == "nt",
+                        help="Tu khoi dong Basalt neu can (mac dinh tren Windows)")
     args = parser.parse_args()
     mode = args.action
     if not mode:
@@ -521,8 +556,8 @@ def main():
         check_server(port, key)
         print(f"Basalt 127.0.0.1:{port} OK. API key hop le, da nhan danh sach model.")
         return
-    if args.start and not sys.platform.startswith("linux"):
-        parser.error("--start chi ho tro Linux.")
+    if args.start and os.name != "nt" and not sys.platform.startswith("linux"):
+        parser.error("--start chi ho tro Windows va Linux.")
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     with local_server(port, key, args.start):
         share(mode, args, port, key)
