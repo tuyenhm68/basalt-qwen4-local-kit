@@ -57,6 +57,11 @@ http.server.HTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_fo
 
 
 class Shortcuts(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.enterContext(patch.object(g, "STATE", Path(tmp.name)))
+
     @patch.object(sys, "platform", "linux")
     @patch.dict(os.environ, {"SSH_CONNECTION": "test", "TERM": "xterm", "DISPLAY": ":0"}, clear=True)
     def test_ssh_shortcuts(self):
@@ -177,6 +182,44 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
         self.public = TestServer(public)
         await self.public.start_server()
         self.addAsyncCleanup(self.public.close)
+
+    async def test_panel(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(g, "STATE", Path(tmp)), \
+                patch.dict(os.environ, BASALT_SHARE_KEY=""):
+            self.gw.public_url = "https://example.com/v1"
+            panel = TestServer(g.panel_app(self.gw, "sample"))
+            await panel.start_server()
+            self.addAsyncCleanup(panel.close)
+            headers = {"Host": "127.0.0.1:18089", "Origin": g.PANEL, "Authorization": "Bearer sample"}
+            async def post(action, **changes):
+                return await self.client.post(panel.make_url("/panel/" + action), headers=headers | changes)
+            for changes in (dict(Authorization=""), dict(Host="example.com"), dict(Origin="https://example.com")):
+                self.assertEqual((await post("admin", **changes)).status, 403)
+            for route in ("/panel/admin", "/panel/key", "/panel/status", "/panel/stop"):
+                response = await self.client.post(self.public.make_url(route), headers=self.auth)
+                self.assertIn(response.status, (403, 404, 405))
+            status = await (await post("status")).json()
+            self.assertEqual(status["models"], ["test"])
+            self.assertNotIn("private", str(status))
+            self.assertNotIn(self.gw.key, str(status))
+            self.assertEqual(await (await post("admin")).json(), "private")
+            original = await (await post("key")).json()
+            self.assertFalse(g.saved_key())
+            self.assertEqual((await post("save")).status, 200)
+            self.assertEqual(g.saved_key(), original)
+            with patch.object(g, "dependencies"), patch.object(g, "connector"), \
+                    patch.object(g, "serve", new=AsyncMock()) as serve:
+                await asyncio.to_thread(g.share, "quick", None, self.server.port, "private")
+                self.assertEqual(serve.call_args.args[5], original)
+            await post("rotate")
+            self.assertNotEqual(g.saved_key(), original)
+            self.assertEqual(g.saved_key(), self.gw.key)
+            with patch.dict(os.environ, BASALT_SHARE_KEY="managed"):
+                self.assertEqual((await post("forget")).status, 409)
+            await post("forget")
+            self.assertFalse(g.saved_key())
+            await post("stop")
+            self.assertTrue((g.STATE / "stop").exists())
 
     async def test_auth_and_routes(self):
         await asyncio.to_thread(g.check_server, self.server.port, "private")

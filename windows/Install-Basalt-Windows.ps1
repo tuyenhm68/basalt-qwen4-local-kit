@@ -424,7 +424,7 @@ if ((Test-Path -LiteralPath $AskSource) -and ($CurrentScriptDir.TrimEnd('\') -ne
 }
 
 # Optional sharing files. Do not start a tunnel during setup.
-foreach ($name in 'internet_gateway.py','Export-URL.bat','Stop-Export.bat') {
+foreach ($name in 'internet_gateway.py','control_panel.html','Export-URL.bat','Stop-Export.bat') {
     $src = Join-Path $PSScriptRoot "..\$name"
     $dst = Join-Path $InstallDir $name
     if ((Test-Path -LiteralPath $src) -and [IO.Path]::GetFullPath($src) -ne [IO.Path]::GetFullPath($dst)) {

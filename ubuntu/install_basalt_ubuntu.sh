@@ -194,7 +194,7 @@ for file in download_model.sh python-env.sh ask.sh start_qwen4.sh; do
     fi
 done
 # Sharing is opt-in. The connector is only downloaded on first use.
-for file in export_url.sh stop_export.sh internet_gateway.py; do
+for file in export_url.sh stop_export.sh internet_gateway.py control_panel.html; do
     if [[ -f "$SCRIPT_DIR/../$file" && ! "$SCRIPT_DIR/../$file" -ef "$INSTALL_DIR/$file" ]]; then
         install -m 755 "$SCRIPT_DIR/../$file" "$INSTALL_DIR/$file"
     fi

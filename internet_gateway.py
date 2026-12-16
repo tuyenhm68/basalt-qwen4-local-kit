@@ -494,7 +494,11 @@ def handle_shortcut(action, gateway, url):
     if action == "c":
         print("Da copy URL." if copy_clipboard(url) else url, flush=True)
     elif action == "r":
-        gateway.key = secrets.token_urlsafe(32)
+        try:
+            rotate_key(gateway)
+        except OSError:
+            print("Khong ghi duoc key. Giu nguyen key cu.")
+            return
         print("Da doi Internet API key. Nhan Enter de copy.", flush=True)
     elif sys.stdin.isatty() and sys.stdout.isatty():
         if action == "":
@@ -523,11 +527,125 @@ def show_connection(mode, url, key):
     if ssh_session():
         print("SSH: Enter, A va C gui du lieu toi clipboard terminal qua OSC 52. Tranh ghi log phien.")
     elif mode == "quick" and sys.platform.startswith("linux") and sys.stdin.isatty() and sys.stdout.isatty():
-        if not os.getenv("BASALT_SHARE_KEY"):
+        if not os.getenv("BASALT_SHARE_KEY") and not saved_key():
             print("Internet API key:", key)
     print("Enter: copy Internet API key | A: copy Admin API key | C: copy URL\n"
           "L: xem dia chi Basalt UI | K: xem Internet key | R: doi Internet key | S: dung\n"
           "Nhan Enter sau moi chu cai.", flush=True)
+
+
+PANEL = "http://127.0.0.1:18089"
+
+
+def saved_key():
+    try:
+        return (STATE / "internet.key").read_text(encoding="ascii").strip()
+    except FileNotFoundError:
+        return ""
+
+
+def set_key(gateway, value, keep):
+    if os.getenv("BASALT_SHARE_KEY"):
+        raise ValueError("Key managed by BASALT_SHARE_KEY")
+    path = STATE / "internet.key"
+    if keep:
+        STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=STATE, delete=False) as tmp:
+            temp = Path(tmp.name)
+        try:
+            temp.write_bytes(value.encode("ascii"))
+            os.replace(temp, path)
+        finally:
+            temp.unlink(missing_ok=True)
+    else:
+        path.unlink(missing_ok=True)
+    gateway.key = value
+
+
+def rotate_key(gateway):
+    value = secrets.token_urlsafe(32)
+    if os.getenv("BASALT_SHARE_KEY"):
+        gateway.key = value
+    else:
+        set_key(gateway, value, bool(saved_key()))
+
+
+def panel_app(gateway, token):
+    from aiohttp import web, ClientError
+    app = web.Application(client_max_size=1024)
+    page = (ROOT / "control_panel.html").read_text(encoding="utf-8")
+    headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+               "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; "
+               "style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}
+
+    async def dispatch(request):
+        if request.host != PANEL.split("//")[1]:
+            raise web.HTTPForbidden()
+        if request.method == "GET":
+            return web.Response(text=page, content_type="text/html", headers=headers)
+        if (request.headers.get("Origin") != PANEL or
+                not hmac.compare_digest(request.headers.get("Authorization", "").encode(),
+                                        ("Bearer " + token).encode())):
+            raise web.HTTPForbidden()
+        action = request.match_info["action"]
+        def reply(data):
+            return web.json_response(data, headers=headers)
+        if action == "admin":
+            return reply(gateway.local_key)
+        if action == "key":
+            return reply(gateway.key)
+        if action == "stop":
+            (STATE / "stop").touch()
+            return reply(True)
+        external = bool(os.getenv("BASALT_SHARE_KEY"))
+        if action in ("save", "forget", "rotate"):
+            if external:
+                raise web.HTTPConflict()
+            if action == "rotate":
+                rotate_key(gateway)
+            else:
+                set_key(gateway, gateway.key, action == "save")
+            return reply(True)
+        if action != "status":
+            raise web.HTTPNotFound()
+        models = []
+        try:
+            async with gateway.session.get(gateway.origin + "/v1/models", allow_redirects=False,
+                    headers={"Authorization": "Bearer " + gateway.local_key}, timeout=4) as response:
+                if response.status == 200:
+                    result = await response.json(content_type=None)
+                    models = [item["id"] for item in result.get("data", [])
+                              if isinstance(item, dict) and isinstance(item.get("id"), str)]
+        except (ClientError, TimeoutError, ValueError, TypeError, AttributeError):
+            pass
+        return reply(dict(models=models, mode=gateway.mode, url=gateway.public_url,
+                          admin=gateway.origin, external=external, saved=not external and bool(saved_key())))
+
+    app.router.add_get("/", dispatch, allow_head=False)
+    app.router.add_post("/panel/{action}", dispatch)
+    return app
+
+
+@contextlib.asynccontextmanager
+async def control_panel(gateway):
+    from aiohttp import web
+    runner = None
+    gateway.panel_link = ""
+    gateway.public_url = ""
+    try:
+        if sys.stdout.isatty() and sys.stdin.isatty():
+            token = secrets.token_urlsafe(32)
+            try:
+                runner = web.AppRunner(panel_app(gateway, token), access_log=None, shutdown_timeout=1)
+                await runner.setup()
+                await web.TCPSite(runner, "127.0.0.1", 18089).start()
+                gateway.panel_link = PANEL + "/#" + token
+            except (OSError, UnicodeError):
+                print("Control Panel khong kha dung. Kiem tra control_panel.html va cong 18089.")
+        yield
+    finally:
+        if runner:
+            await runner.cleanup()
 
 
 async def serve(mode, host, token, port, key, share_key, binary):
@@ -543,7 +661,8 @@ async def serve(mode, host, token, port, key, share_key, binary):
         await runner.setup()
         try:
             await web.TCPSite(runner, "127.0.0.1", 18088).start()
-            await tunnel(gateway, binary, host, token)
+            async with control_panel(gateway):
+                await tunnel(gateway, binary, host, token)
         finally:
             await runner.cleanup()
 
@@ -583,7 +702,10 @@ async def tunnel(gateway, binary, host, token):
                     raise RuntimeError("Khong xac minh duoc URL. Kiem tra DNS, token va dich vu " + GATEWAY)
                 if url and await verify_route(url, gateway.probe):
                     ready = True
+                    gateway.public_url = url
                     status.write_text(url)
+                    if getattr(gateway, "panel_link", ""):
+                        print("Control Panel (rieng tu):", gateway.panel_link, flush=True)
                     show_connection(gateway.mode, url, gateway.key)
                     if sys.stdin.isatty():
                         threading.Thread(target=read_controls, args=(controls, loop), daemon=True).start()
@@ -596,7 +718,10 @@ async def tunnel(gateway, binary, host, token):
                 continue
             if action == "s":
                 break
-            await asyncio.to_thread(handle_shortcut, action, gateway, url)
+            if action == "r":
+                handle_shortcut(action, gateway, url)
+            else:
+                await asyncio.to_thread(handle_shortcut, action, gateway, url)
     finally:
         if proc.returncode is None:
             with contextlib.suppress(ProcessLookupError):
@@ -662,7 +787,7 @@ def main():
 
 
 def share(mode, args, port, key):
-    share_key = os.environ.get("BASALT_SHARE_KEY", "")
+    share_key = os.environ.get("BASALT_SHARE_KEY", "") or saved_key()
     if not share_key:
         if not sys.stdin.isatty() or not sys.stdout.isatty():
             raise ValueError("Can BASALT_SHARE_KEY khi khong co terminal.")

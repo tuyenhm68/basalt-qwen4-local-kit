@@ -146,6 +146,25 @@ Run `bash export_url.sh check` or `Export-URL.bat check` to verify local authent
 | 1. [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) | Temporary test URL without a domain or account. The address changes on restart. | Set `"stream": false`. Quick Tunnels do not support SSE. |
 | 2. [Named Tunnel](https://developers.cloudflare.com/tunnel/get-started/) | Stable hostname on a domain managed by Cloudflare. Recommended for streaming clients. | Supports `"stream": true` and regular JSON responses. |
 
+### Local Kit Control Panel
+
+Start Export URL in an interactive terminal. After the public route is verified, open the **private Control Panel link** printed there, including everything after `#`. It opens a separate dashboard at `127.0.0.1:18089`. The link grants access to both keys and session controls. Keep it private, avoid terminal logging and reopen the full link after a browser refresh. Never route Cloudflare to this port.
+
+**Windows to Ubuntu over SSH.** From Windows Terminal, forward both loopback ports before starting Export URL on Ubuntu. Replace the host and folder as needed.
+
+```sh
+ssh -L 127.0.0.1:18089:127.0.0.1:18089 -L 127.0.0.1:8080:127.0.0.1:8080 tuyenhm@HOST
+cd ~/Downloads/basalt-qwen4-local-kit
+bash export_url.sh
+```
+
+Open the printed link on Windows. The second forward is only for **Open UI**. Replace both occurrences of 8080 with the configured Basalt port. If that port is busy locally, omit the second forward and do not use Open UI. Confirm the destination before pasting an admin key.
+
+- Copy the public URL, model ID and Internet key for a client. Use **Copy admin key** only for the original local Basalt dashboard. The model list refreshes every ten seconds. Tunnel status reflects the verified connector session.
+- **Keep this Internet key across restarts** is off by default. Enabling it saves the current Internet key as plain text under `~/.basalt-share/<installation-id>/internet.key` in the server user's profile. Protect that directory. **Rotate Internet key** and terminal **R** also replace the saved key when enabled. Unchecking deletes the saved copy and keeps the current session active. Quick Tunnel URLs still change.
+- `BASALT_SHARE_KEY` takes precedence and disables panel key management. Remove it to resume the saved setting. **Stop sharing** closes the panel, tunnel and any server started by Export URL.
+- The panel uses the Local Kit gateway and authenticated `/v1/models`. It does not modify Basalt or its update process. The installer matrix above still applies. Ubuntu RTX 40 has no bundled profile. If port 18089 is busy, use the terminal shortcuts.
+
 ### Named Tunnel setup
 
 1. In the Cloudflare dashboard, create a **dedicated Cloudflare Tunnel** using the cloudflared connector. Use only a tunnel you control. Its remote configuration determines which local services Cloudflare can reach.
@@ -164,7 +183,7 @@ In both Quick and Named mode, press **Enter** alone to copy the Internet API key
 Set the OpenAI-compatible client's base URL to the displayed address including `/v1`. Use the **Internet key** as its API key. The local Basalt key and Cloudflare tunnel token must stay private. Use `GET /v1/models` to retrieve the model ID. To use the bundled `ask` scripts remotely, set `ASK_URL` to the full address ending in `/v1/chat/completions` and `ASK_KEY` to the Internet key. Both scripts automatically disable streaming for Quick Tunnel. Set `ASK_STREAM=0` to force JSON elsewhere.
 
 - Direct commands are `Export-URL.bat quick`, `Export-URL.bat named --hostname ai.example.com`, `bash export_url.sh quick` and `bash export_url.sh named --hostname ai.example.com`. Use `status` or `stop` instead of `quick` to inspect or end the session.
-- A random Internet key is generated per launch. For automation, provide `BASALT_SHARE_KEY` (32–128 random letters, digits or `_.~-`), plus `BASALT_SHARE_HOST` and `TUNNEL_TOKEN` for Named. Inject secrets from a secret manager. Rotating in the menu does not change saved environment variables.
+- By default each launch generates a random Internet key. For automation, provide `BASALT_SHARE_KEY` (32–128 random letters, digits or `_.~-`), plus `BASALT_SHARE_HOST` and `TUNNEL_TOKEN` for Named. Inject secrets from a secret manager. Rotating in the menu does not change saved environment variables.
 - The launcher reads the local port and key from the installation. For custom servers use `BASALT_LOCAL_PORT` and `BASALT_LOCAL_KEY`. The server must reject anonymous requests. One gateway can listen on `127.0.0.1:18088` at a time.
 - Only `GET /v1/models` and JSON `POST` requests to `/v1/chat/completions`, `/v1/messages` and `/v1/responses` are forwarded. Use `Authorization: Bearer <internet-key>` or `x-api-key`. Admin pages, logs and other routes are blocked. Use inline base64 images with a vision-capable server. Limit each body to 16 MiB, with up to two simultaneous requests and 60 requests per minute across the gateway.
 - Cloudflare terminates HTTPS. Only share with trusted clients. Existing LAN exposure is unchanged. [SSE](https://developers.cloudflare.com/tunnel/troubleshooting/) heartbeats help during long prompts. Long non-streaming requests can still hit [HTTP 524](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-524/).

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Basalt · Control Panel</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101418;color:#f0f4f7;font:15px/1.5 system-ui,sans-serif;color-scheme:dark}
+main{max-width:820px;margin:auto;padding:5vh 20px}header,footer,.row,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between}b{font:600 12px monospace;letter-spacing:2px;color:#ff975a}
+h1{font-size:clamp(28px,5vw,40px);letter-spacing:-1.5px;margin:6px 0 18px}h2{font-size:18px;margin:0}
+section{background:#191f25;border:1px solid #303840;border-radius:16px;padding:20px;margin:16px 0}
+.row{border-top:1px solid #303840;padding:12px 0}label{color:#b7c3cc}.row label{width:105px}
+code,select{font:14px monospace;flex:1;min-width:0;overflow-wrap:anywhere}select{background:#101418;padding:8px;border:1px solid #44505b;border-radius:7px}
+button,a{font:600 14px system-ui;background:#2a343e;color:white;padding:10px 15px;border-radius:9px;border:0;cursor:pointer;text-decoration:none}
+button:hover,a:hover{background:#43505c}button:disabled{opacity:.4;cursor:default}
+#copykey{background:#ff904e;color:#201205}#stop{color:#ffaea6;background:#392327}footer{justify-content:flex-end}
+p,small{color:#acbac5;font-size:13px}#notice{color:#ffd198;min-height:24px;margin-right:auto}input{accent-color:#ff904e}
+span{font-size:13px;border-radius:20px;padding:6px 12px;background:#282f38}span.on{color:#89ebbd;background:#19362e}
+@media(max-width:570px){.row label{width:100%}section{padding:15px}.row{gap:6px}}
+</style>
+<main>
+<header><b>◆ BASALT / LOCAL KIT</b><div class="bar"><span id="server">Basalt</span><span id="tunnel">Cloudflare</span></div></header>
+<h1>Control Panel</h1>
+<section>
+<h2>Internet API</h2><p id="hint">Connecting to the local gateway…</p>
+<div class="row"><label>Base URL</label><code id="url"></code><button id="copyurl">Copy URL</button></div>
+<div class="row"><label for="models">Model ID</label><select id="models"></select><button id="copymodel">Copy ID</button></div>
+<div class="row"><label>Internet key</label><code>•••• •••• •••• ••••</code><button id="copykey">Copy key</button></div>
+<label><input id="save" type="checkbox"> Keep this Internet key across restarts</label>
+<br><small id="storage"></small>
+</section>
+<section>
+<h2>Local admin</h2><p>For the original Basalt dashboard only. Over SSH, forward the Basalt port first.</p>
+<div class="row"><label>Basalt UI</label><code id="address"></code><a id="open" target="_blank" rel="noopener noreferrer">Open UI ↗</a></div>
+<div class="row"><label>Admin key</label><code>•••• •••• •••• ••••</code><button id="admin">Copy admin key</button></div>
+</section>
+<footer><div id="notice" role="status"></div><button id="rotate">Rotate Internet key</button><button id="stop">Stop sharing</button></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id), token=location.hash.slice(1)
+history.replaceState(null,'','/')
+let closed=false,busy=false
+const say=text=>el('notice').textContent=text
+async function request(action){
+ const res=await fetch('/panel/'+action,{method:'POST',headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error'})
+ if(!res.ok)throw Error(res.status===403?'Open the private link from Export URL.':'Request failed. Check the terminal.')
+ return res.json()
+}
+function disable(value){document.querySelectorAll('button,input').forEach(e=>e.disabled=value)}
+function offline(message){
+ closed=true;disable(true);el('open').removeAttribute('href')
+ for(const id of ['server','tunnel']){el(id).className='';el(id).textContent='Disconnected'}
+ say(message)
+}
+async function refresh(){
+ if(closed||busy)return
+ busy=true
+ try{
+ const data=await request('status')
+ if(closed)return
+ disable(false)
+ el('url').textContent=data.url;el('address').textContent=data.admin;el('open').href=data.admin
+ el('server').textContent=data.models.length?'● Basalt online':'Basalt unavailable'
+ el('server').className=data.models.length?'on':''
+ el('tunnel').textContent=data.url?'● Tunnel active':'Connecting'
+ el('tunnel').className=data.url?'on':''
+ el('hint').textContent=data.mode==='quick'?'Quick Tunnel · URL changes on restart · Set stream to false':'Named Tunnel · Streaming supported'
+ const list=el('models')
+ if(JSON.stringify([...list.options].map(o=>o.value))!==JSON.stringify(data.models))
+ list.replaceChildren(...data.models.map(id=>new Option(id,id)))
+ el('copymodel').disabled=!list.value
+ el('save').checked=data.saved;el('save').disabled=el('rotate').disabled=data.external
+ el('storage').textContent=data.external?'Managed by BASALT_SHARE_KEY.':data.saved?'Saved in your user profile on the server.':'Temporary key. A new one is generated next time.'
+ }catch(e){offline(e.message)}finally{busy=false}
+}
+async function copy(id){
+ try{
+ const value=id==='url'?el('url').textContent:id==='models'?el('models').value:await request(id)
+ if(!value)throw Error()
+ await navigator.clipboard.writeText(value);say('Copied to clipboard.')
+ }catch{say('Copy failed. Check clipboard permissions and the session.')}
+}
+async function change(action){
+ try{
+ await request(action)
+ if(action==='stop'){offline('Stop requested. Check the terminal.');return}
+ say(action==='rotate'?'Key rotated. Update your clients.':'Key preference updated.')
+ }catch(e){say(e.message)}
+ while(busy)await new Promise(r=>setTimeout(r,100))
+ await refresh()
+}
+disable(true)
+el('copyurl').onclick=()=>copy('url')
+el('copymodel').onclick=()=>copy('models')
+el('copykey').onclick=()=>copy('key')
+el('admin').onclick=()=>copy('admin')
+el('save').onchange=e=>change(e.target.checked?'save':'forget')
+el('rotate').onclick=()=>{if(confirm('Replace the Internet key and invalidate the old one?'))change('rotate')}
+el('stop').onclick=()=>{if(confirm('Stop sharing and any Basalt server started by this launcher?'))change('stop')}
+if(token){refresh();setInterval(refresh,10000)}else offline('Open the private link from Export URL.')
+</script>
+</html>

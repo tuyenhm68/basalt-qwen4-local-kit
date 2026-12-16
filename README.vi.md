@@ -146,6 +146,25 @@ Chạy `bash export_url.sh check` hoặc `Export-URL.bat check` để kiểm tra
 | 1. [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) | Thử nghiệm với URL tạm, không cần tên miền hay tài khoản. URL đổi sau mỗi lần khởi động. | Đặt `"stream": false`. Quick Tunnel không hỗ trợ SSE. |
 | 2. [Named Tunnel](https://developers.cloudflare.com/tunnel/get-started/) | URL cố định trên tên miền do Cloudflare quản lý. Nên dùng khi cần nhận từng phần câu trả lời. | Hỗ trợ cả `"stream": true` và phản hồi JSON thông thường. |
 
+### Control Panel của Local Kit
+
+Khởi động Export URL trong terminal tương tác. Sau khi xác minh đường dẫn công khai, mở **liên kết Control Panel riêng tư** in trong terminal, bao gồm cả phần sau dấu `#`. Giao diện riêng chạy tại `127.0.0.1:18089`. Ai có liên kết và truy cập được cổng này có thể lấy cả hai khóa và điều khiển phiên. Giữ kín liên kết, tránh ghi log terminal và mở lại liên kết đầy đủ sau khi tải lại trang. Không trỏ Cloudflare vào cổng này.
+
+**SSH từ Windows vào Ubuntu.** Mở Windows Terminal và chuyển tiếp hai cổng trước khi chạy Export URL trên Ubuntu. Thay HOST và đường dẫn theo máy của bạn.
+
+```sh
+ssh -L 127.0.0.1:18089:127.0.0.1:18089 -L 127.0.0.1:8080:127.0.0.1:8080 tuyenhm@HOST
+cd ~/Downloads/basalt-qwen4-local-kit
+bash export_url.sh
+```
+
+Mở liên kết vừa in trên trình duyệt Windows. Cổng thứ hai chỉ dùng cho **Open UI**. Thay cả hai số 8080 bằng cổng Basalt đã cấu hình. Nếu cổng đó đang bận trên Windows, bỏ phần chuyển tiếp thứ hai và tránh dùng Open UI. Kiểm tra đúng máy đích trước khi dán khóa quản trị.
+
+- Sao chép URL công khai, Model ID và khóa Internet cho ứng dụng khách. Chỉ dùng **Copy admin key** cho giao diện Basalt nội bộ. Danh sách model cập nhật mỗi 10 giây. Trạng thái tunnel dựa trên phiên kết nối đã xác minh.
+- **Keep this Internet key across restarts** mặc định tắt. Khi bật, khóa Internet hiện tại được lưu dạng văn bản thuần tại `~/.basalt-share/<installation-id>/internet.key` trong hồ sơ người dùng trên máy chủ. Hãy bảo vệ thư mục này. **Rotate Internet key** và phím **R** cập nhật cả bản đã lưu. Bỏ chọn để xóa bản đã lưu, khóa hiện tại vẫn dùng được đến hết phiên. URL Quick Tunnel vẫn thay đổi mỗi lần chạy.
+- `BASALT_SHARE_KEY` được ưu tiên và vô hiệu hóa quản lý khóa trên panel. Bỏ biến này để dùng lại thiết lập đã lưu. **Stop sharing** đóng panel, tunnel và server do Export URL khởi động.
+- Panel dùng gateway của Local Kit và `/v1/models` có xác thực, giữ nguyên mã nguồn và cơ chế cập nhật Basalt. Bảng GPU phía trên vẫn áp dụng. Bộ cài Ubuntu chưa có cấu hình RTX 40. Nếu cổng 18089 bận, các phím tắt terminal vẫn hoạt động.
+
 ### Thiết lập Named Tunnel
 
 1. Trong bảng điều khiển Cloudflare, tạo **một tunnel riêng** dùng trình kết nối cloudflared. Chỉ dùng tunnel do bạn quản lý vì cấu hình từ xa quyết định dịch vụ nội bộ nào Cloudflare có thể truy cập.
@@ -164,7 +183,7 @@ Trong cả Quick và Named, nhấn **Enter** để sao chép khóa Internet. V�
 Trong ứng dụng tương thích OpenAI, nhập Base URL hiển thị, gồm cả `/v1`. Dùng **khóa Internet** làm API key. Giữ kín khóa Basalt nội bộ và token Cloudflare. Gọi `GET /v1/models` để lấy tên model. Khi dùng `ask` từ xa, đặt `ASK_URL` thành địa chỉ đầy đủ kết thúc bằng `/v1/chat/completions` và `ASK_KEY` thành khóa Internet. Cả hai script tự tắt streaming cho Quick Tunnel. Có thể đặt `ASK_STREAM=0` để dùng JSON ở địa chỉ khác.
 
 - Có thể chạy trực tiếp `Export-URL.bat quick`, `Export-URL.bat named --hostname ai.example.com`, `bash export_url.sh quick` hoặc `bash export_url.sh named --hostname ai.example.com`. Thay `quick` bằng `status` để xem trạng thái hoặc `stop` để dừng.
-- Mỗi lần khởi động tạo một khóa Internet ngẫu nhiên. Khi tự động hóa, cung cấp `BASALT_SHARE_KEY` (32–128 ký tự ngẫu nhiên gồm chữ và số ASCII hoặc `_.~-`). Named cần thêm `BASALT_SHARE_HOST` và `TUNNEL_TOKEN`. Nên lấy thông tin bí mật từ trình quản lý khóa. Đổi khóa trong menu chỉ có hiệu lực trong phiên hiện tại.
+- Theo mặc định, mỗi lần khởi động tạo một khóa Internet ngẫu nhiên. Khi tự động hóa, cung cấp `BASALT_SHARE_KEY` (32–128 ký tự ngẫu nhiên gồm chữ và số ASCII hoặc `_.~-`). Named cần thêm `BASALT_SHARE_HOST` và `TUNNEL_TOKEN`. Nên lấy thông tin bí mật từ trình quản lý khóa. Đổi khóa trong terminal không sửa biến môi trường.
 - Script đọc cổng và khóa nội bộ từ bản cài. Nếu dùng cấu hình riêng, đặt `BASALT_LOCAL_PORT` và `BASALT_LOCAL_KEY`. Basalt phải từ chối yêu cầu thiếu khóa. Mỗi máy chỉ chạy một gateway tại `127.0.0.1:18088` cùng lúc.
 - Chỉ chuyển tiếp `GET /v1/models` và các yêu cầu JSON `POST` tới `/v1/chat/completions`, `/v1/messages`, `/v1/responses`. Dùng `Authorization: Bearer <khóa-internet>` hoặc `x-api-key`. Gateway chặn trang quản trị, log và các đường dẫn khác. Nếu server bật Vision, gửi ảnh dạng base64 trực tiếp. Giới hạn 16 MiB mỗi yêu cầu, tối đa hai yêu cầu đồng thời và 60 yêu cầu mỗi phút cho toàn gateway.
 - Cloudflare giải mã HTTPS tại hạ tầng của họ. Chỉ chia sẻ với người tin cậy. Cấu hình truy cập LAN hiện tại giữ nguyên. Gateway gửi tín hiệu giữ kết nối [SSE](https://developers.cloudflare.com/tunnel/troubleshooting/) khi xử lý prompt dài. Yêu cầu không dùng streaming vẫn có thể gặp [HTTP 524](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-524/).
