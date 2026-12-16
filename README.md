@@ -157,6 +157,8 @@ Run `bash export_url.sh check` or `Export-URL.bat check` to verify local authent
 
 In both Quick and Named mode, press **Enter** alone to copy the Internet API key. For other shortcuts, type a letter then press Enter. **A** copies the local Admin API key without displaying it. **L** lists the local Basalt UI and possible LAN addresses. Use the admin key only with your own local Basalt UI. **C** copies the public URL. **K** shows the Internet key. **R** rotates only the Internet key. **S** stops sharing. Ubuntu clipboard access requires a graphical session with `wl-copy` or `xclip`. You can also use `Stop-Export.bat` or `bash stop_export.sh` in the same installation.
 
+The Ubuntu installer tries to install the clipboard tool for the active desktop. For existing installs, run `sudo apt install wl-clipboard xclip` in a second terminal and retry **A**. X11 also supports `xsel`. A plain SSH session without a graphical display cannot access the desktop clipboard.
+
 Set the OpenAI-compatible client's base URL to the displayed address including `/v1`. Use the **Internet key** as its API key. The local Basalt key and Cloudflare tunnel token must stay private. Use `GET /v1/models` to retrieve the model ID. To use the bundled `ask` scripts remotely, set `ASK_URL` to the full address ending in `/v1/chat/completions` and `ASK_KEY` to the Internet key. Both scripts automatically disable streaming for Quick Tunnel. Set `ASK_STREAM=0` to force JSON elsewhere.
 
 - Direct commands are `Export-URL.bat quick`, `Export-URL.bat named --hostname ai.example.com`, `bash export_url.sh quick` and `bash export_url.sh named --hostname ai.example.com`. Use `status` or `stop` instead of `quick` to inspect or end the session.

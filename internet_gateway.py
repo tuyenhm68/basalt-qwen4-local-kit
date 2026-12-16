@@ -410,6 +410,8 @@ def copy_clipboard(value):
             commands.append(["wl-copy"])
         if os.getenv("DISPLAY") and shutil.which("xclip"):
             commands.append(["xclip", "-selection", "clipboard"])
+        if os.getenv("DISPLAY") and shutil.which("xsel"):
+            commands.append(["xsel", "--clipboard", "--input"])
     for cmd in commands:
         try:
             if subprocess.run(cmd, input=value.encode("ascii"), timeout=3,
@@ -444,8 +446,15 @@ def handle_shortcut(action, gateway, url):
             print("Da copy Internet API key." if copy_clipboard(gateway.key) else
                   "Khong copy duoc. Nhan K va Enter de xem Internet API key.", flush=True)
         elif action == "a":
-            print("Da copy Admin API key. Chi dung cho Basalt UI noi bo." if copy_clipboard(gateway.local_key)
-                  else "Khong copy duoc Admin API key. Kiem tra clipboard (Ubuntu: wl-copy hoac xclip).", flush=True)
+            if copy_clipboard(gateway.local_key):
+                print("Da copy Admin API key. Chi dung cho Basalt UI noi bo.", flush=True)
+            elif os.name == "nt":
+                print("Khong copy duoc Admin API key. Kiem tra clipboard Windows.", flush=True)
+            elif not (os.getenv("WAYLAND_DISPLAY") or os.getenv("DISPLAY")):
+                print("Khong co clipboard do hoa. Hay chay Export URL trong Terminal tren Ubuntu Desktop.", flush=True)
+            else:
+                print("Khong copy duoc. Kiem tra phien do hoa. Neu thieu goi, chay: "
+                      "sudo apt install wl-clipboard xclip\nSau do thu lai A.", flush=True)
         elif action == "k":
             print("Internet API key:", gateway.key, flush=True)
         elif action == "l":
