@@ -516,12 +516,36 @@ def handle_shortcut(action, gateway, url):
 
 
 def show_connection(url):
-    print(f"Base URL: {url}", flush=True)
+    rows = (
+        ("Enter", "Sao chep Internet API key", "Copy Internet API key"),
+        ("A + Enter", "Sao chep Admin API key", "Copy admin API key"),
+        ("C + Enter", "Sao chep URL API", "Copy API URL"),
+        ("L + Enter", "Xem dia chi Basalt UI", "Show Basalt UI addresses"),
+        ("K + Enter", "Hien Internet API key", "Show Internet API key"),
+        ("R + Enter", "Doi Internet API key", "Rotate Internet API key"),
+        ("S + Enter", "Dung chia se", "Stop sharing"),
+    )
+    wide = shutil.get_terminal_size().columns >= 69
+    widths = (10, 25, 24) if wide else (10, 25)
+    border = "+" + "+".join("-" * (width + 2) for width in widths) + "+"
+
+    def row(*cells):
+        return "|" + "|".join(f" {cell:<{width}} " for cell, width in zip(cells, widths)) + "|"
+
+    header = row("Phim / Key", "Tieng Viet", "English") if wide else row("Phim / Key", "Tieng Viet / English")
+    lines = [f"Base URL: {url}", "", border, header, border]
+    for key, vi, en in rows:
+        if wide:
+            lines.append(row(key, vi, en))
+        else:
+            lines.extend([row(key, vi), row("", en)])
+    lines.append(border)
     if ssh_session():
-        print("SSH: Enter, A va C gui du lieu toi clipboard terminal qua OSC 52. Tranh ghi log phien.")
-    print("Enter: copy Internet API key | A: copy Admin API key | C: copy URL\n"
-          "L: xem dia chi Basalt UI | K: xem Internet key | R: doi Internet key | S: dung\n"
-          "Nhan Enter sau moi chu cai.", flush=True)
+        lines.extend(["", "SSH (OSC 52)", "Sao chep ve may cua ban.",
+                      "Copy to your local clipboard.",
+                      "Tranh ghi log phien co chua API key.",
+                      "Avoid logging sessions with API keys."])
+    print("\n".join(lines), flush=True)
 
 
 PANEL = "http://127.0.0.1:18089"
