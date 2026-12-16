@@ -30,6 +30,7 @@ ROUTES = {"/v1/models": "GET", "/v1/chat/completions": "POST",
           "/v1/messages": "POST", "/v1/responses": "POST"}
 MAX_BODY = 16 * 1024 * 1024
 HEARTBEAT = 15
+RECONNECT_DELAYS = (2, 5, 10, 20, 40)
 
 
 def dependencies():
@@ -201,6 +202,8 @@ class Gateway:
         self.stop_requested = False
         self.controls = asyncio.Queue()
         self.reading_controls = False
+        self.public_url = ""
+        self.reconnecting = False
         self.probe = secrets.token_hex(16)
         self.active = 0
         self.allowed = 60
@@ -339,10 +342,27 @@ def tunnel_command(binary, directory):
 async def read_connector(proc, urls):
     # Never echo connector output. Ignore banners and unrelated URLs.
     pattern = rb"https://[a-z0-9-]+\.(?:app\.)?lhr\.life(?=[\s/]|$)"
+    reason = ""
+    fatal = False
     async for line in proc.stdout:
+        lower = line.lower()
+        if b"host key verification failed" in lower or b"remote host identification has changed" in lower:
+            fatal = True
+            reason = "Khong xac minh duoc khoa may chu SSH. Kiem tra khoa Localhost.run."
+        elif b"permission denied (" in lower or b"bad configuration option" in lower:
+            fatal = True
+            reason = "SSH tu choi xac thuc hoac cau hinh khong hop le."
+        elif not reason:
+            if b"could not resolve hostname" in lower:
+                reason = "DNS khong phan giai duoc localhost.run"
+            elif b"timed out" in lower or b"timeout, server" in lower:
+                reason = "SSH het thoi gian cho"
+            elif b"connection reset" in lower or b"broken pipe" in lower:
+                reason = "Ket noi SSH bi ngat"
         match = re.search(pattern, line)
         if match:
             urls.put_nowait(match[0].decode())
+    return reason, fatal
 
 
 def ssh_binary():
@@ -591,7 +611,7 @@ def panel_app(gateway, token):
                               if isinstance(item, dict) and isinstance(item.get("id"), str)]
         except (ClientError, TimeoutError, ValueError, TypeError, AttributeError):
             pass
-        return reply(dict(models=models, url=gateway.public_url,
+        return reply(dict(models=models, url=gateway.public_url, reconnecting=gateway.reconnecting,
                           admin=gateway.origin, external=external, saved=not external and bool(saved_key())))
 
     app.router.add_get("/", dispatch, allow_head=False)
@@ -640,12 +660,53 @@ async def serve(port, key, share_key, binary):
             await runner.cleanup()
 
 
+async def wait_controls(gateway, stop, delay):
+    try:
+        action = await asyncio.wait_for(gateway.controls.get(), delay)
+    except TimeoutError:
+        return
+    if action == "s":
+        gateway.stop_requested = True
+    elif action == "c" and not gateway.public_url:
+        print("Chua co URL da xac minh.", flush=True)
+    elif action == "r":
+        handle_shortcut(action, gateway, gateway.public_url)
+    elif not stop.exists():
+        await asyncio.to_thread(handle_shortcut, action, gateway, gateway.public_url)
+
+
 async def tunnel(gateway, binary):
     STATE.mkdir(mode=0o700, exist_ok=True)
-    stop = STATE / "stop"
-    status = STATE / "status"
+    stop, status = STATE / "stop", STATE / "status"
     stop.unlink(missing_ok=True)
-    status.unlink(missing_ok=True)
+    attempts = 0
+    loop = asyncio.get_running_loop()
+    try:
+        while not stop.exists() and not gateway.stop_requested:
+            failure = await run_connector(gateway, binary, stop, status)
+            if not failure or stop.exists() or gateway.stop_requested:
+                break
+            message, stable = failure
+            if stable:
+                attempts = 0
+            if attempts >= len(RECONNECT_DELAYS):
+                raise RuntimeError(f"{message}. Da het {attempts} lan thu lai.")
+            gateway.reconnecting = True
+            status.write_text("Dang ket noi lai")
+            delay = RECONNECT_DELAYS[attempts]
+            attempts += 1
+            print(f"{message}. Thu lai sau {delay}s ({attempts}/{len(RECONNECT_DELAYS)}).", flush=True)
+            deadline = loop.time() + delay
+            while not stop.exists() and not gateway.stop_requested and loop.time() < deadline:
+                status.touch()
+                await wait_controls(gateway, stop, min(0.5, deadline - loop.time()))
+    finally:
+        status.unlink(missing_ok=True)
+        stop.unlink(missing_ok=True)
+
+
+async def run_connector(gateway, binary, stop, status):
+    connected_at = None
     args, env = tunnel_command(binary, STATE)
     proc = await asyncio.create_subprocess_exec(*args, env=env, stdin=subprocess.DEVNULL,
                                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -665,7 +726,11 @@ async def tunnel(gateway, binary):
                 status.touch()
                 touched = loop.time()
             if proc.returncode is not None:
-                raise RuntimeError(f"Localhost.run da dung ({proc.returncode}). Kiem tra mang va dich vu.")
+                reason, fatal = await reader
+                if fatal:
+                    raise RuntimeError(reason)
+                stable = connected_at is not None and loop.time() - connected_at >= 60
+                return f"Localhost.run da dung ({proc.returncode}). {reason or 'Mat ket noi SSH'}", stable
             while not urls.empty():
                 candidate = urls.get_nowait() + "/v1"
                 if candidate != url:
@@ -678,9 +743,14 @@ async def tunnel(gateway, binary):
                     deadline = loop.time() + 100
             if not ready:
                 if loop.time() >= deadline:
-                    raise RuntimeError("Khong xac minh duoc URL. Kiem tra DNS, token va dich vu " + GATEWAY)
+                    return "Het thoi gian xac minh URL Localhost.run", False
                 if url and await verify_route(url, gateway.probe) and urls.empty():
                     ready = True
+                    if connected_at is None:
+                        connected_at = loop.time()
+                    if gateway.reconnecting:
+                        print("Da ket noi lai. Kiem tra Base URL moi trong Control Panel.", flush=True)
+                    gateway.reconnecting = False
                     gateway.public_url = url
                     status.write_text(url)
                     if getattr(gateway, "panel_link", ""):
@@ -690,19 +760,13 @@ async def tunnel(gateway, binary):
                         gateway.reading_controls = True
                         threading.Thread(target=read_controls, args=(controls, loop), daemon=True).start()
                 else:
-                    await asyncio.sleep(1)
+                    await wait_controls(gateway, stop, 1)
                     continue
-            try:
-                action = await asyncio.wait_for(controls.get(), 0.5)
-            except TimeoutError:
-                continue
-            if action == "s":
-                break
-            if action == "r":
-                handle_shortcut(action, gateway, url)
-            else:
-                await asyncio.to_thread(handle_shortcut, action, gateway, url)
+            await wait_controls(gateway, stop, 0.5)
     finally:
+        gateway.public_url = ""
+        with contextlib.suppress(OSError):
+            status.write_text("Dang ngat ket noi")
         if proc.returncode is None:
             with contextlib.suppress(ProcessLookupError):
                 proc.terminate()
@@ -714,10 +778,6 @@ async def tunnel(gateway, binary):
         reader.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await reader
-        if stop.exists():
-            gateway.stop_requested = True
-        status.unlink(missing_ok=True)
-        stop.unlink(missing_ok=True)
 
 
 def control(action):

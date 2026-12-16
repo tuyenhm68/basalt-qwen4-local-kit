@@ -143,6 +143,8 @@ Run `bash export_url.sh check` or `Export-URL.bat check` to verify local authent
 
 The [free service](https://localhost.run/docs) requires no account. It can throttle traffic or rotate the domain. Copy the latest verified URL again after a change. Only the API gateway is forwarded. The provider terminates HTTPS and can read prompts, answers and the Internet key. Use a temporary key for testing and avoid sensitive content. The launcher pins the [SSH host key](https://localhost.run/docs/security) and disables personal SSH identities. If the connection fails, check OpenSSH and network access, then restart sharing. Do not disable host verification.
 
+If SSH disconnects (including exit 255), the launcher retries after 2, 5, 10, 20 and 40 seconds. Basalt, the panel and the Internet key stay available during retries. A connection lasting at least 60 seconds resets the retry budget. Use **S** then Enter to cancel. Host key failures stop immediately. After recovery, copy the verified URL again and retry interrupted requests manually. If retries run out, start Export URL again.
+
 ### Local Kit Control Panel
 
 Start Export URL in an interactive terminal. After the public route is verified, open the **private Control Panel link** printed there, including everything after `#`. It opens a separate dashboard at `127.0.0.1:18089`. The link grants access to both keys and session controls. Keep it private, avoid terminal logging and reopen the full link after a browser refresh. Never expose this port publicly.

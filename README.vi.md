@@ -143,6 +143,8 @@ Chạy `bash export_url.sh check` hoặc `Export-URL.bat check` để kiểm tra
 
 [Gói miễn phí](https://localhost.run/docs) không yêu cầu tài khoản, có thể giảm tốc độ hoặc đổi tên miền. Khi URL thay đổi, hãy sao chép lại URL đã xác minh mới nhất. Chỉ cổng gateway API được chuyển tiếp. Nhà cung cấp giải mã HTTPS nên có thể đọc câu hỏi, câu trả lời và khóa Internet. Nên dùng khóa tạm để thử và tránh nội dung nhạy cảm. Launcher kiểm tra [khóa máy chủ SSH](https://localhost.run/docs/security) đã ghim và không dùng khóa SSH cá nhân. Nếu kết nối thất bại, kiểm tra OpenSSH, mạng và khởi động lại chia sẻ. Không tắt xác minh máy chủ.
 
+Nếu SSH mất kết nối (kể cả mã 255), launcher thử lại sau 2, 5, 10, 20 và 40 giây. Trong lúc thử lại, Basalt và Control Panel vẫn chạy, khóa Internet được giữ nguyên. Kết nối ổn định ít nhất 60 giây sẽ đặt lại số lần thử. Nhấn **S** rồi Enter để dừng. Lỗi xác minh khóa máy chủ sẽ dừng ngay. Sau khi kết nối lại, sao chép URL mới đã xác minh và gửi lại yêu cầu bị gián đoạn nếu cần. Nếu hết số lần thử, mở lại Export URL.
+
 ### Control Panel của Local Kit
 
 Khởi động Export URL trong terminal tương tác. Sau khi xác minh đường dẫn công khai, mở **liên kết Control Panel riêng tư** in trong terminal, bao gồm cả phần sau dấu `#`. Giao diện riêng chạy tại `127.0.0.1:18089`. Ai có liên kết và truy cập được cổng này có thể lấy cả hai khóa và điều khiển phiên. Giữ kín liên kết, tránh ghi log terminal và mở lại liên kết đầy đủ sau khi tải lại trang. Không công khai cổng này.

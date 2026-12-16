@@ -320,6 +320,66 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
         with patch.object(g, "tunnel", local_only):
             await g.serve(self.server.port, "private", self.gw.key, None)
 
+    async def test_reconnect_after_255(self):
+        from unittest.mock import Mock
+        first, second = Mock(), Mock()
+        for proc in (first, second):
+            proc.stdout = asyncio.StreamReader()
+            proc.returncode = None
+            proc.wait = AsyncMock()
+        first.stdout.feed_data(b"https://first.app.lhr.life\n")
+        first.stdout.feed_eof()
+        second.stdout.feed_data(b"https://second.app.lhr.life\n")
+        second.stdout.feed_eof()
+        key = self.gw.key
+        with tempfile.TemporaryDirectory() as tmp, patch.object(g, "STATE", Path(tmp)), \
+                patch.object(g, "RECONNECT_DELAYS", (0.01,)), patch.object(sys.stdin, "isatty", return_value=False):
+            seen = []
+            def ready(url):
+                self.assertEqual(self.gw.public_url, url)
+                self.assertEqual(self.gw.key, key)
+                seen.append(url)
+                if len(seen) == 1:
+                    first.returncode = 255
+                else:
+                    (g.STATE / "stop").touch()
+
+            async def verify(url, probe):
+                self.assertFalse(self.gw.public_url)
+                self.assertEqual(self.gw.reconnecting, bool(seen))
+                return True
+
+            with patch.object(g.asyncio, "create_subprocess_exec", side_effect=[first, second]), \
+                    patch.object(g, "show_connection", ready), patch.object(g, "verify_route", verify):
+                await asyncio.wait_for(g.tunnel(self.gw, "ssh"), 6)
+            self.assertEqual(seen, ["https://first.app.lhr.life/v1", "https://second.app.lhr.life/v1"])
+            second.terminate.assert_called_once()
+            self.assertFalse((g.STATE / "status").exists())
+
+    async def test_retry_limits_and_stop(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(g, "STATE", Path(tmp)), \
+                patch.object(g, "run_connector", return_value=("SSH 255", False)) as run:
+            with patch.object(g, "RECONNECT_DELAYS", (0, 0)):
+                with self.assertRaisesRegex(RuntimeError, "Da het 2"):
+                    await g.tunnel(self.gw, "ssh")
+                self.assertEqual(run.await_count, 3)
+            run.reset_mock()
+            self.gw.controls.put_nowait("s")
+            await asyncio.wait_for(g.tunnel(self.gw, "ssh"), 1)
+            self.assertEqual(run.await_count, 1)
+
+    async def test_host_key_failure_is_fatal(self):
+        proc = AsyncMock()
+        proc.stdout = asyncio.StreamReader()
+        proc.stdout.feed_data(b"Host key verification failed.\n")
+        proc.stdout.feed_eof()
+        proc.returncode = 255
+        with tempfile.TemporaryDirectory() as tmp, patch.object(g, "STATE", Path(tmp)), \
+                patch.object(g.asyncio, "create_subprocess_exec", return_value=proc) as spawn:
+            with self.assertRaisesRegex(RuntimeError, "khoa may chu"):
+                await g.tunnel(self.gw, "ssh")
+            spawn.assert_awaited_once()
+
     async def test_connector(self):
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp)

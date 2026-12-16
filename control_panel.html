@@ -64,7 +64,7 @@ async function refresh(){
  el('url').textContent=data.url;el('address').textContent=data.admin;el('open').href=data.admin
  el('server').textContent=data.models.length?'● Basalt online':'Basalt unavailable'
  el('server').className=data.models.length?'on':''
- el('tunnel').textContent=data.url?'● Tunnel active':'Connecting'
+ el('tunnel').textContent=data.url?'● Tunnel active':data.reconnecting?'Reconnecting…':'Connecting'
  el('tunnel').className=data.url?'on':''
  el('hint').textContent='Localhost.run · SSE · Temporary URL · Copy again if the URL changes'
  el('copyurl').disabled=!data.url
