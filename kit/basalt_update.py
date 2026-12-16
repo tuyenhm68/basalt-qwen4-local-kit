@@ -163,6 +163,8 @@ def validate(root, stage, tag):
     help_text = run([exe, '--help'], stage)
     server_help = run([sys.executable, 'serve/server.py', '--help'], stage)
     names = ('Start-Qwen4.bat', 'run_qwen.bat') if WINDOWS else ('start_qwen4.sh',)
+    if (root / 'kit' / names[0]).is_file():
+        names = ('kit/' + names[0],)
     for name in names:
         if not (root / name).is_file():
             continue

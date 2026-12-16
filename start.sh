@@ -28,7 +28,8 @@ MENU
         action=${actions[item]}
     fi
 fi
-helpers="$here/ubuntu"
+helpers="$here/kit"
+[[ -f "$helpers/python-env.sh" ]] || helpers="$here/ubuntu"
 [[ -f "$helpers/python-env.sh" ]] || helpers="$here"
 case "$action" in
     exit) exit 0 ;;

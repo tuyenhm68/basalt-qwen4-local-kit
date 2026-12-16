@@ -2,7 +2,7 @@
 # Source scripts live in ubuntu/; installed scripts live next to the runtime.
 basalt_default_root() {
     local here=$1
-    if [[ -f "$here/install_basalt_ubuntu.sh" && -f "$here/../start.sh" && ! -x "$here/bin/basalt" ]]; then
+    if [[ ( -f "$here/install_basalt_ubuntu.sh" || "$here" == */kit ) && -f "$here/../start.sh" && ! -x "$here/bin/basalt" ]]; then
         (CDPATH='' cd -- "$here/.." && pwd -P)
     else
         printf '%s\n' "$here"

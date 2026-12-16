@@ -19,6 +19,8 @@ Open **start.bat** on Windows or run **bash start.sh** on Ubuntu. The first run 
 | 7 | Update | `start.bat update` | `bash start.sh update` |
 | 8 | Install or repair | `start.bat install` | `bash start.sh install` |
 
+Internal scripts live in `kit/`. When upgrading, choose **8** to generate `kit/Start-Qwen4.bat` or `kit/start_qwen4.sh`. Older files in the root are retained. Back up custom settings before reinstalling.
+
 ## Before you install
 
 - Use Windows 10/11 x64 or Ubuntu 24.04 x86-64 with an NVIDIA R580 or newer driver for CUDA 13. Run `nvidia-smi` to check.
@@ -48,7 +50,7 @@ cd basalt-qwen4-local-kit
 
 Basalt installs in the folder containing `start.bat`. Extract the repository to a drive with enough free space and keep this folder after installation. Models are stored in `.\models`. For an existing installation elsewhere, pass `-InstallDir "$HOME\basalt"` when updating or downloading models to keep using that installation. Existing files are not moved automatically.
 
-The installer generates a random API key for new installations and reuses the existing key on reinstall. You can find `MY_API_KEY` in `Start-Qwen4.bat`. Keep this key private.
+The installer generates a random API key for new installations and reuses the existing key on reinstall. You can find `MY_API_KEY` in `kit/Start-Qwen4.bat`. Keep this key private.
 
 ### Optional PowerShell installation
 
@@ -262,7 +264,7 @@ Open [Basalt UI](http://localhost:8080/), enter the key and click **Connect**. P
 | Anthropic Base URL | `http://localhost:8080` |
 | Anthropic Messages | `POST /v1/messages` |
 
-- **Windows** — `start.bat ask` reads the key and port from `Start-Qwen4.bat` or `run_qwen.bat` in the same directory.
+- **Windows** — `start.bat ask` reads the key and port from `kit/Start-Qwen4.bat`.
 - **Ubuntu** — `bash start.sh ask` and the server share `./.basalt-config`. Restart the server after changing `MY_API_KEY` or `PORT`.
 - **LAN** — Replace `localhost` with the server IP. When running `ask` remotely, set `ASK_URL` to the full Chat Completions URL and set `ASK_KEY` in the same terminal. Use a trusted private network because HTTP does not encrypt keys or messages.
 

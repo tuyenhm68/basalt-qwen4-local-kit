@@ -75,10 +75,10 @@ function Invoke-CondaChecked {
     # Pin the test executable in the temporary copy after testing discovery.
     helper.write_text(helper.read_text().replace(
         '$conda = Find-CondaCommand', "$conda = Join-Path $PSScriptRoot 'conda.bat'"))
-    for template in (installer.split('$BatContent = @"')[1], (source / 'Start-Qwen4.bat').read_text()):
-        batch = root / 'check.bat'
-        block = template[template.index('set "BASALT_CONDA_ENV='):template.index('if not defined BASALT_PYTHON')]
-        batch.write_text('@echo off\n' + block.replace('$CondaEnvName','basalt') + 'echo %BASALT_PYTHON%\n')
-        out = subprocess.check_output(['cmd.exe', '/d', '/c', 'check.bat'], env=env, cwd=root, text=True, timeout=25)
-        assert Path(out.strip()) == prefix / 'python.exe', out
-    print('PASS Conda discovery, init, opt-out and both launcher templates')
+    template = installer.split('$BatContent = @"')[1]
+    batch = root / 'check.bat'
+    block = template[template.index('set "BASALT_CONDA_ENV='):template.index('if not defined BASALT_PYTHON')]
+    batch.write_text('@echo off\n' + block.replace('$CondaEnvName','basalt') + 'echo %BASALT_PYTHON%\n')
+    out = subprocess.check_output(['cmd.exe', '/d', '/c', 'check.bat'], env=env, cwd=root, text=True, timeout=25)
+    assert Path(out.strip()) == prefix / 'python.exe', out
+    print('PASS Conda discovery, init, opt-out and generated launcher')

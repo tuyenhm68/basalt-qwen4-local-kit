@@ -28,6 +28,10 @@ models/.download.lock
 .basalt-compute
 
 # Installed runtime and generated launchers in the repository root
+/kit/*.bat
+/kit/*.bat.*bak
+/kit/*.sh
+/kit/*.ps1
 /Start-Qwen4.bat
 /run_qwen.bat
 /*.bat.*bak

@@ -186,25 +186,15 @@ cuda_library_path
 )
 
 echo "[5/6] Cai script khoi dong..."
-for file in download_model.sh python-env.sh ask.sh start_qwen4.sh; do
-    if [[ ! "$SCRIPT_DIR/$file" -ef "$INSTALL_DIR/$file" ]]; then
-        install -m 755 "$SCRIPT_DIR/$file" "$INSTALL_DIR/$file"
-    else
-        chmod +x "$INSTALL_DIR/$file"
-    fi
-done
-# Sharing is opt-in. The connector is only downloaded on first use.
 mkdir -p "$INSTALL_DIR/kit"
+for file in download_model.sh python-env.sh ask.sh start_qwen4.sh update_basalt_ubuntu.sh; do
+    install -m 755 "$SCRIPT_DIR/$file" "$INSTALL_DIR/kit/$file"
+done
 for file in start.sh kit/internet_gateway.py kit/control_panel.html kit/basalt_update.py; do
     if [[ -f "$SCRIPT_DIR/../$file" && ! "$SCRIPT_DIR/../$file" -ef "$INSTALL_DIR/$file" ]]; then
         install -m 755 "$SCRIPT_DIR/../$file" "$INSTALL_DIR/$file"
     fi
 done
-if [[ -f "$SCRIPT_DIR/update_basalt_ubuntu.sh" ]]; then
-    if [[ ! "$SCRIPT_DIR/update_basalt_ubuntu.sh" -ef "$INSTALL_DIR/update_basalt_ubuntu.sh" ]]; then
-        install -m 755 "$SCRIPT_DIR/update_basalt_ubuntu.sh" "$INSTALL_DIR/update_basalt_ubuntu.sh"
-    fi
-fi
 umask 077
 config="$INSTALL_DIR/.basalt-config"
 # Preserve local settings without executing an existing shell config.
@@ -238,7 +228,7 @@ os.replace(f.name, path)
 PY
 echo "[6/6] Kiem tra model Qwen4..."
 if [[ ${SKIP_MODEL_DOWNLOAD:-0} != 1 ]]; then
-    bash "$INSTALL_DIR/download_model.sh" "$INSTALL_DIR"
+    bash "$INSTALL_DIR/kit/download_model.sh" "$INSTALL_DIR"
 else
     echo "Da bo qua tai model. Dat file .basalt vao $INSTALL_DIR/models truoc khi chay."
 fi

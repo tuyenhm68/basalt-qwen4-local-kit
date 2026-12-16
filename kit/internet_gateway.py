@@ -59,7 +59,7 @@ def curl():
 def local_settings():
     settings = {}
     if os.name == "nt":
-        for name in ("Start-Qwen4.bat", "run_qwen.bat"):
+        for name in ("kit/Start-Qwen4.bat", "Start-Qwen4.bat", "run_qwen.bat"):
             path = ROOT / name
             if path.is_file():
                 settings = dict(re.findall(r'(?im)^\s*set\s+"(MY_API_KEY|PORT)=([^"\r\n]*)"',
@@ -94,15 +94,17 @@ def local_server(port, key, start):
         return
 
     if os.name == "nt":
-        launcher = next((ROOT / name for name in ("Start-Qwen4.bat", "run_qwen.bat")
+        launcher = next((ROOT / name for name in ("kit/Start-Qwen4.bat", "Start-Qwen4.bat", "run_qwen.bat")
                          if (ROOT / name).is_file()), None)
         if not launcher:
             raise RuntimeError("Khong tim thay Start-Qwen4.bat. Hay chay start.bat install.")
         command = [str(Path(os.environ["SystemRoot"]) / "System32/cmd.exe"),
-                   "/d", "/c", ".\\" + launcher.name]
+                   "/d", "/c", ".\\" + str(launcher.relative_to(ROOT))]
         options = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
     else:
-        launcher = ROOT / "start_qwen4.sh"
+        launcher = ROOT / "kit/start_qwen4.sh"
+        if not launcher.is_file():
+            launcher = ROOT / "start_qwen4.sh"
         if not launcher.is_file():
             launcher = ROOT / "ubuntu/start_qwen4.sh"
         if not launcher.is_file():

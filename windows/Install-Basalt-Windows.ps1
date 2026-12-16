@@ -91,7 +91,7 @@ Write-Host "==========================================================" -Foregro
 
 # Kiem tra va cai cac thanh phan con thieu
 function Get-BasaltInstallKey([string]$Directory) {
-    foreach ($name in 'Start-Qwen4.bat','run_qwen.bat') {
+    foreach ($name in 'kit\Start-Qwen4.bat','Start-Qwen4.bat','run_qwen.bat') {
         $path = Join-Path $Directory $name
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) { continue }
         $saved = $null
@@ -347,8 +347,10 @@ foreach ($Name in 'cudart64_13.dll','cublas64_13.dll','cublasLt64_13.dll') {
 
 # 6. Sinh file Start-Qwen4.bat theo dung cau hinh may & mo Firewall (tuy chon)
 Write-Host "`n[5/7] Tao script khoi chay nhanh Start-Qwen4.bat..." -ForegroundColor Yellow
-$StartBatPath = Join-Path $InstallDir "Start-Qwen4.bat"
-$HelperDest = Join-Path $InstallDir 'Find-Conda.ps1'
+$KitDir = Join-Path $InstallDir 'kit'
+New-Item -ItemType Directory -Force -Path $KitDir | Out-Null
+$StartBatPath = Join-Path $KitDir "Start-Qwen4.bat"
+$HelperDest = Join-Path $KitDir 'Find-Conda.ps1'
 if ($CondaHelper -ne $HelperDest) {
     Copy-Item -LiteralPath $CondaHelper -Destination $HelperDest -Force
 }
@@ -358,8 +360,7 @@ setlocal DisableDelayedExpansion
 title Basalt Qwen4 Server ($ProfileTag - LAN)
 set BASALT_PLE_CACHED=1
 
-set "BASALT_ROOT=%~dp0"
-if "%BASALT_ROOT:~-1%"=="\" set "BASALT_ROOT=%BASALT_ROOT:~0,-1%"
+for %%D in ("%~dp0..") do set "BASALT_ROOT=%%~fD"
 
 set "BASALT_CONDA_ENV=$CondaEnvName"
 set "BASALT_PYTHON="
@@ -417,18 +418,10 @@ pause
 "@
 [System.IO.File]::WriteAllText($StartBatPath, ($BatContent -replace "`r?`n", "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
 
-# Copy ask.bat sang InstallDir neu dang chay tu thu muc repo
-$CurrentScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$AskSource = Join-Path $CurrentScriptDir "ask.bat"
-if ((Test-Path -LiteralPath $AskSource) -and ($CurrentScriptDir.TrimEnd('\') -ne $InstallDir.TrimEnd('\'))) {
-    Copy-Item -LiteralPath $AskSource -Destination (Join-Path $InstallDir "ask.bat") -Force
-}
-
-# Optional sharing files. Do not start a tunnel during setup.
-New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir 'kit') | Out-Null
-foreach ($name in 'start.bat','kit\internet_gateway.py','kit\control_panel.html','kit\basalt_update.py','windows\Update-Basalt-Windows.ps1') {
+# Keep installed helpers inside kit.
+foreach ($name in 'start.bat','kit\internet_gateway.py','kit\control_panel.html','kit\basalt_update.py','windows\ask.bat','windows\Update-Basalt-Windows.ps1') {
     $src = Join-Path $PSScriptRoot "..\$name"
-    $dst = Join-Path $InstallDir ($name -replace '^windows\\','')
+    $dst = Join-Path $InstallDir ($name -replace '^windows\\','kit\')
     if ((Test-Path -LiteralPath $src) -and [IO.Path]::GetFullPath($src) -ne [IO.Path]::GetFullPath($dst)) {
         Copy-Item -LiteralPath $src -Destination $dst -Force
     }
@@ -445,7 +438,7 @@ if ($SkipStrataIntegration) {
     try {
         foreach ($File in 'Start-Strata.ps1','Install-StrataLauncher.ps1') {
             $Source = Join-Path $PSScriptRoot $File
-            $Destination = Join-Path $InstallDir $File
+            $Destination = Join-Path $KitDir $File
             if (!(Test-Path -LiteralPath $Source -PathType Leaf)) { throw "Thieu $Source" }
             if ([IO.Path]::GetFullPath($Source) -ne [IO.Path]::GetFullPath($Destination)) {
                 Copy-Item -LiteralPath $Source -Destination $Destination -Force

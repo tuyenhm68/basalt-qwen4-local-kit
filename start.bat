@@ -5,7 +5,7 @@ set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 set "ACTION=%~1"
 set "MENU="
 if defined ACTION goto dispatch
-if not exist "Start-Qwen4.bat" if not exist "run_qwen.bat" goto install
+if not exist "kit\Start-Qwen4.bat" if not exist "Start-Qwen4.bat" if not exist "run_qwen.bat" goto install
 set "MENU=1"
 echo.
 echo   Basalt Local Kit
@@ -40,20 +40,22 @@ if not exist "windows\Install-Basalt-Windows.ps1" goto missing
 "%PS%" -NoProfile -ExecutionPolicy Bypass -File ".\windows\Install-Basalt-Windows.ps1" %2 %3 %4 %5 %6 %7 %8 %9
 goto done
 :start
-if exist "Start-Qwen4.bat" goto current
-if not exist "run_qwen.bat" goto missing
-call run_qwen.bat
-goto done
-:current
+set "SERVER=kit\Start-Qwen4.bat"
+if not exist "%SERVER%" set "SERVER=Start-Qwen4.bat"
+if not exist "%SERVER%" set "SERVER=run_qwen.bat"
+if not exist "%SERVER%" goto missing
 set "MENU="
-call Start-Qwen4.bat
+call "%SERVER%"
 goto done
 :ask
-if not exist "ask.bat" goto missing
+set "ASK=kit\ask.bat"
+if not exist "%ASK%" set "ASK=ask.bat"
+if not exist "%ASK%" goto missing
 popd
-"%~dp0ask.bat" %2 %3
+"%~dp0%ASK%" %2 %3
 :update
 set "UPDATER=windows\Update-Basalt-Windows.ps1"
+if not exist "%UPDATER%" set "UPDATER=kit\Update-Basalt-Windows.ps1"
 if not exist "%UPDATER%" set "UPDATER=Update-Basalt-Windows.ps1"
 set "FLAG="
 if /i "%ACTION%"=="version" set "FLAG=-CheckOnly"
@@ -62,7 +64,7 @@ if /i "%ACTION%"=="rollback" set "FLAG=-Rollback"
 goto done
 :gateway
 set "BASALT_PYTHON="
-for /f "delims=" %%P in ('powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$n='basalt'; foreach($f in 'Start-Qwen4.bat','run_qwen.bat'){if(Test-Path -LiteralPath $f){if([IO.File]::ReadAllText((Resolve-Path -LiteralPath $f).Path) -match '(?im)^set .BASALT_CONDA_ENV=([^\x22]+)'){ $n=$Matches[1] }; break }}; $h='.\Find-Conda.ps1'; if(!(Test-Path -LiteralPath $h)){$h='.\windows\Find-Conda.ps1'}; & $h -EnvName $n"') do set "BASALT_PYTHON=%%P"
+for /f "delims=" %%P in ('powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$n='basalt'; foreach($f in 'kit\Start-Qwen4.bat','Start-Qwen4.bat','run_qwen.bat'){if(Test-Path -LiteralPath $f){if([IO.File]::ReadAllText((Resolve-Path -LiteralPath $f).Path) -match '(?im)^set .BASALT_CONDA_ENV=([^\x22]+)'){ $n=$Matches[1] }; break }}; $h='.\kit\Find-Conda.ps1'; if(!(Test-Path -LiteralPath $h)){$h='.\Find-Conda.ps1'}; if(!(Test-Path -LiteralPath $h)){$h='.\windows\Find-Conda.ps1'}; & $h -EnvName $n"') do set "BASALT_PYTHON=%%P"
 if not defined BASALT_PYTHON goto missing
 "%BASALT_PYTHON%" -I -B kit\internet_gateway.py %ACTION%
 :done

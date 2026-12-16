@@ -19,6 +19,8 @@ Mở **start.bat** trên Windows hoặc chạy **bash start.sh** trên Ubuntu. L
 | 7 | Cập nhật | `start.bat update` | `bash start.sh update` |
 | 8 | Cài đặt hoặc sửa lỗi | `start.bat install` | `bash start.sh install` |
 
+Các script nội bộ nằm trong `kit/`. Khi nâng cấp, chọn **8** để tạo `kit/Start-Qwen4.bat` hoặc `kit/start_qwen4.sh`. Các file cũ ở thư mục gốc vẫn được giữ lại. Nếu đã tùy chỉnh, hãy sao lưu trước khi cài lại.
+
 ## Trước khi cài
 
 - Dùng Windows 10/11 x64 hoặc Ubuntu 24.04 x86-64 với driver NVIDIA R580 trở lên cho CUDA 13. Chạy `nvidia-smi` để kiểm tra.
@@ -48,7 +50,7 @@ cd basalt-qwen4-local-kit
 
 Thư mục chứa `start.bat` cũng là thư mục cài Basalt. Hãy giải nén repo vào ổ đĩa còn đủ chỗ và giữ lại thư mục này sau khi cài. Model nằm trong `.\models`. Nếu đã cài ở nơi khác, dùng `-InstallDir "$HOME\basalt"` khi cập nhật hoặc tải model để tiếp tục dùng bản cũ. Bộ cài không tự di chuyển dữ liệu.
 
-Bộ cài tạo khóa API ngẫu nhiên cho bản cài mới và dùng lại khóa hiện có khi cài lại. Bạn có thể xem `MY_API_KEY` trong `Start-Qwen4.bat`. Hãy giữ bí mật khóa này.
+Bộ cài tạo khóa API ngẫu nhiên cho bản cài mới và dùng lại khóa hiện có khi cài lại. Bạn có thể xem `MY_API_KEY` trong `kit/Start-Qwen4.bat`. Hãy giữ bí mật khóa này.
 
 ### Cài đặt bằng PowerShell (tùy chọn)
 
@@ -262,7 +264,7 @@ Mở [Basalt UI](http://localhost:8080/), nhập giá trị khóa rồi bấm **
 | Anthropic Base URL | `http://localhost:8080` |
 | Anthropic Messages | `POST /v1/messages` |
 
-- **Windows** — `start.bat ask` đọc khóa và cổng từ `Start-Qwen4.bat` hoặc `run_qwen.bat` cùng thư mục.
+- **Windows** — `start.bat ask` đọc khóa và cổng từ `kit/Start-Qwen4.bat`.
 - **Ubuntu** — `bash start.sh ask` và server dùng chung `./.basalt-config`. Khởi động lại server sau khi sửa `MY_API_KEY` hoặc `PORT`.
 - **LAN** — Thay `localhost` bằng IP của server. Khi dùng `ask` từ máy khác, đặt `ASK_URL` thành URL đầy đủ của Chat Completions và đặt `ASK_KEY` trong cùng terminal. Dùng mạng riêng đáng tin cậy vì HTTP không mã hóa khóa hoặc hội thoại.
 

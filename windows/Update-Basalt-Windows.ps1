@@ -19,7 +19,8 @@ if ($CheckOnly -and $Rollback) { throw 'Choose -CheckOnly or -Rollback.' }
 $Core = Join-Path $PSScriptRoot 'kit\basalt_update.py'
 if (!(Test-Path -LiteralPath $Core)) { $Core = Join-Path $PSScriptRoot '..\kit\basalt_update.py' }
 if (!$PythonPath) {
-    $Launcher = Join-Path $InstallDir 'Start-Qwen4.bat'
+    $Launcher = Join-Path $InstallDir 'kit\Start-Qwen4.bat'
+    if (!(Test-Path -LiteralPath $Launcher)) { $Launcher = Join-Path $InstallDir 'Start-Qwen4.bat' }
     if (Test-Path -LiteralPath $Launcher) {
         $Content = [IO.File]::ReadAllText($Launcher)
         if (!$PSBoundParameters.ContainsKey('CondaEnvName')) {

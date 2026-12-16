@@ -28,7 +28,8 @@ class WindowsLauncher(unittest.TestCase):
             with socket.socket() as sock:
                 sock.bind(("127.0.0.1", 0))
                 port = sock.getsockname()[1]
-            (root / "Start-Qwen4.bat").write_text(
+            (root / "kit").mkdir()
+            (root / "kit/Start-Qwen4.bat").write_text(
                 f'@echo off\nset "PORT={port}"\nset "MY_API_KEY=private"\n'
                 '"%TEST_PYTHON%" -B mock_server.py\n')
             (root / "mock_server.py").write_text("""

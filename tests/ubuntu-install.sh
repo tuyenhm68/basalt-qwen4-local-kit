@@ -52,7 +52,9 @@ mkdir -p "$legacy"
 ln -s "$root/.venv" "$legacy/.venv"
 printf x > "$root/models/local.basalt"
 nvidia-smi() { echo 12.0; }
-for dir in "$root" "$root/ubuntu"; do
+[[ ! -e "$root/start_qwen4.sh" && ! -e "$root/ask.sh" ]]
+[[ $(bash "$root/start.sh" start) == *"$root/models/local.basalt"* ]]
+for dir in "$root/kit" "$root/ubuntu"; do
     [[ $(bash "$dir/update_basalt_ubuntu.sh" --check-only) == "$root" ]]
     [[ $(bash "$dir/update_basalt_ubuntu.sh" "$legacy" --check-only) == "$legacy" ]]
     [[ $(bash "$dir/start_qwen4.sh") == *"$root/models/local.basalt"* ]]
@@ -62,7 +64,7 @@ mv "$root/models/local.basalt" "$tmp/local.basalt"
 nvidia-smi() { echo 'RTX 5050, 8192, 12.0, 590.00'; }
 echo 'PASS repo default, launcher, download and explicit updater path'
 config="$root/.basalt-config"
-[[ $(stat -c %a "$config") == 600 && -x "$root/start_qwen4.sh" && -x "$root/ask.sh" ]]
+[[ $(stat -c %a "$config") == 600 && -x "$root/kit/start_qwen4.sh" && -x "$root/kit/ask.sh" ]]
 (
     source "$config"
     [[ $MY_API_KEY =~ ^[0-9a-f]{32}$ && $PORT == 8080 && $MAX_CONTEXT == 32768 ]]

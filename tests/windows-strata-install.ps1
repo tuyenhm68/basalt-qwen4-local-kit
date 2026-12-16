@@ -39,7 +39,7 @@ try {
     $exe = "$env:ProgramFiles\Strata\strata-desktop.exe"
     New-Item -ItemType Directory -Force -Path (Split-Path $desktop),(Split-Path $menu) | Out-Null
     & $installer -InstallDir $dest 6>$null 3>$null
-    if ((Test-Path $folder) -or !(Test-Path "$dest\Install-StrataLauncher.ps1")) { throw 'Missing Strata handling failed' }
+    if ((Test-Path $folder) -or !(Test-Path "$dest\kit\Install-StrataLauncher.ps1")) { throw 'Missing Strata handling failed' }
     'PASS absent Strata'
     New-Item -ItemType File -Path $exe -Force | Out-Null
     $shell = New-Object -ComObject WScript.Shell
@@ -59,7 +59,7 @@ try {
         }
     }
     'PASS install and reinstall'
-    & "$dest\Install-StrataLauncher.ps1" -Restore 6>$null
+    & "$dest\kit\Install-StrataLauncher.ps1" -Restore 6>$null
     if ((Test-Path $desktop) -or $shell.CreateShortcut($menu).TargetPath -ne $exe) { throw 'Restore failed' }
     'PASS restore'
 } finally {
