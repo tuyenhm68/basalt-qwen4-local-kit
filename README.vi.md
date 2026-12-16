@@ -4,7 +4,7 @@
 
 Bộ cài này chạy Qwen4-35B-A3B trên máy có GPU NVIDIA. Bộ cài chọn bản Basalt và model theo GPU đầu tiên mà `nvidia-smi` liệt kê, sau đó tạo lệnh khởi động theo dung lượng VRAM. Bạn có thể dùng giao diện web, hỏi đáp từ terminal hoặc kết nối ứng dụng qua API.
 
-[Windows](#windows) · [Ubuntu](#ubuntu) · [Auto Update](#update) · [API](#api) · [Xử lý sự cố](#troubleshooting)
+[Windows](#windows) · [Ubuntu](#ubuntu) · [Cloudflare](#cloudflare) · [Auto Update](#update) · [API](#api) · [Xử lý sự cố](#troubleshooting)
 
 ## Trước khi cài
 
@@ -129,6 +129,35 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt
 ```bash
 bash ./download_model.sh
 ```
+
+<a id="cloudflare"></a>
+## Xuất URL qua Cloudflare
+
+Tính năng chia sẻ **mặc định tắt**. Khởi động Basalt và đợi model sẵn sàng. Trong thư mục cài đặt, nhấp đúp `Export-URL.bat` trên Windows hoặc chạy `bash export_url.sh` trên Ubuntu. Lần đầu sử dụng, script tải thư viện HTTP và [cloudflared có kiểm tra SHA-256](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.0) vào `~/.basalt-share`. Bạn không cần mở cổng trên modem.
+
+| Lựa chọn | Mục đích | Cấu hình ứng dụng |
+|---|---|---|
+| 1. [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) | Thử nghiệm với URL tạm, không cần tên miền hay tài khoản. URL đổi sau mỗi lần khởi động. | Đặt `"stream": false`. Quick Tunnel không hỗ trợ SSE. |
+| 2. [Named Tunnel](https://developers.cloudflare.com/tunnel/get-started/) | URL cố định trên tên miền do Cloudflare quản lý. Nên dùng khi cần nhận từng phần câu trả lời. | Hỗ trợ cả `"stream": true` và phản hồi JSON thông thường. |
+
+### Thiết lập Named Tunnel
+
+1. Trong bảng điều khiển Cloudflare, tạo **một tunnel riêng** dùng trình kết nối cloudflared. Chỉ dùng tunnel do bạn quản lý vì cấu hình từ xa quyết định dịch vụ nội bộ nào Cloudflare có thể truy cập.
+2. Thêm tuyến **Published application**, ví dụ `ai.example.com`. Chọn **HTTP** rồi nhập `127.0.0.1:18088` vào ô dịch vụ. Để trống đường dẫn. **Tuyệt đối không trỏ tới cổng 8080 của Basalt** vì sẽ bỏ qua gateway và làm lộ giao diện quản trị.
+3. Chỉ sao chép token của tunnel trong lệnh thiết lập do Cloudflare cung cấp. Bộ công cụ sẽ tự chạy cloudflared. Chọn mục 2, nhập tên miền không kèm giao thức hoặc đường dẫn, rồi dán token vào ô nhập ẩn. Giữ token trên máy chủ.
+4. Đợi dòng **Base URL**. Script gửi yêu cầu không kèm khóa và kiểm tra mã nhận diện riêng trong phản hồi để xác nhận đúng gateway. Chuyển hướng, trang đăng nhập Cloudflare Access và thử thách trình duyệt sẽ chặn bước kiểm tra này.
+
+### Kết nối và dừng chia sẻ
+
+Giữ cửa sổ Export URL mở. Gõ một chữ rồi nhấn Enter. **C** sao chép URL (Ubuntu cần `wl-copy` hoặc `xclip`, nếu thiếu sẽ in URL). **K** hiện khóa Internet tại máy chủ. **R** đổi khóa cho các yêu cầu mới trong phiên này. **S** dừng chia sẻ. Bạn cũng có thể dùng `Stop-Export.bat` hoặc `bash stop_export.sh` trong cùng thư mục cài. Basalt nội bộ vẫn chạy.
+
+Trong ứng dụng tương thích OpenAI, nhập Base URL hiển thị, gồm cả `/v1`. Dùng **khóa Internet** làm API key. Giữ kín khóa Basalt nội bộ và token Cloudflare. Gọi `GET /v1/models` để lấy tên model. Khi dùng `ask` từ xa, đặt `ASK_URL` thành địa chỉ đầy đủ kết thúc bằng `/v1/chat/completions` và `ASK_KEY` thành khóa Internet. Cả hai script tự tắt streaming cho Quick Tunnel. Có thể đặt `ASK_STREAM=0` để dùng JSON ở địa chỉ khác.
+
+- Có thể chạy trực tiếp `Export-URL.bat quick`, `Export-URL.bat named --hostname ai.example.com`, `bash export_url.sh quick` hoặc `bash export_url.sh named --hostname ai.example.com`. Thay `quick` bằng `status` để xem trạng thái hoặc `stop` để dừng.
+- Mỗi lần khởi động tạo một khóa Internet ngẫu nhiên. Khi tự động hóa, cung cấp `BASALT_SHARE_KEY` (32–128 ký tự ngẫu nhiên gồm chữ và số ASCII hoặc `_.~-`). Named cần thêm `BASALT_SHARE_HOST` và `TUNNEL_TOKEN`. Nên lấy thông tin bí mật từ trình quản lý khóa. Đổi khóa trong menu chỉ có hiệu lực trong phiên hiện tại.
+- Script đọc cổng và khóa nội bộ từ bản cài. Nếu dùng cấu hình riêng, đặt `BASALT_LOCAL_PORT` và `BASALT_LOCAL_KEY`. Basalt phải từ chối yêu cầu thiếu khóa. Mỗi máy chỉ chạy một gateway tại `127.0.0.1:18088` cùng lúc.
+- Chỉ chuyển tiếp `GET /v1/models` và các yêu cầu JSON `POST` tới `/v1/chat/completions`, `/v1/messages`, `/v1/responses`. Dùng `Authorization: Bearer <khóa-internet>` hoặc `x-api-key`. Gateway chặn trang quản trị, log và các đường dẫn khác. Nếu server bật Vision, gửi ảnh dạng base64 trực tiếp. Giới hạn 16 MiB mỗi yêu cầu, tối đa hai yêu cầu đồng thời và 60 yêu cầu mỗi phút cho toàn gateway.
+- Cloudflare giải mã HTTPS tại hạ tầng của họ. Chỉ chia sẻ với người tin cậy. Cấu hình truy cập LAN hiện tại giữ nguyên. Gateway gửi tín hiệu giữ kết nối [SSE](https://developers.cloudflare.com/tunnel/troubleshooting/) khi xử lý prompt dài. Yêu cầu không dùng streaming vẫn có thể gặp [HTTP 524](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-524/).
 
 <a id="update"></a>
 ## Auto Update

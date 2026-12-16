@@ -423,6 +423,15 @@ if ((Test-Path -LiteralPath $AskSource) -and ($CurrentScriptDir.TrimEnd('\') -ne
     Copy-Item -LiteralPath $AskSource -Destination (Join-Path $InstallDir "ask.bat") -Force
 }
 
+# Optional sharing files. Do not start a tunnel during setup.
+foreach ($name in 'internet_gateway.py','Export-URL.bat','Stop-Export.bat') {
+    $src = Join-Path $PSScriptRoot "..\$name"
+    $dst = Join-Path $InstallDir $name
+    if ((Test-Path -LiteralPath $src) -and [IO.Path]::GetFullPath($src) -ne [IO.Path]::GetFullPath($dst)) {
+        Copy-Item -LiteralPath $src -Destination $dst -Force
+    }
+}
+
 # Include the updater when installing from a complete checkout.
 $UpdateCore = Join-Path $PSScriptRoot '..\basalt_update.py'
 $UpdateScript = Join-Path $PSScriptRoot 'Update-Basalt-Windows.ps1'

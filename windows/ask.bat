@@ -55,7 +55,7 @@ $Body = @{
     messages    = @( @{ role = "user"; content = $Raw } )
     temperature = 0.6
     max_tokens  = 16384
-    stream      = $true
+    stream      = ($env:ASK_STREAM -ne '0' -and ([uri]$Url).Host -notlike '*.trycloudflare.com')
 }
 if ($Reasoning) { $Body["reasoning_effort"] = $Reasoning }
 
@@ -86,6 +86,13 @@ try {
         exit 1
     }
 
+    if (!$Body.stream) {
+        $Answer = $Res.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
+        $Message = $Answer.choices[0].message
+        if ($Message.reasoning_content) { Write-Host $Message.reasoning_content -ForegroundColor DarkGray }
+        Write-Host $Message.content
+        exit 0
+    }
     $Reader = New-Object System.IO.StreamReader($Res.Content.ReadAsStreamAsync().GetAwaiter().GetResult(), [System.Text.Encoding]::UTF8)
     $Count = 0; $InThink = $false; $Ttft = $null; $UsageTok = $null
     Write-Host ""

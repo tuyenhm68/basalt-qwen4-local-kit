@@ -54,7 +54,7 @@ payload = {
     "messages": [{"role": "user", "content": prompt}],
     "temperature": 0.6,
     "max_tokens": 16384,
-    "stream": True,
+    "stream": os.getenv("ASK_STREAM") != "0" and not (urllib.parse.urlsplit(url).hostname or "").endswith(".trycloudflare.com"),
 }
 if reasoning:
     payload["reasoning_effort"] = reasoning
@@ -76,6 +76,12 @@ in_think = False
 print()
 try:
     with urllib.request.urlopen(req, timeout=1800) as resp:
+        if not payload["stream"]:
+            message = json.load(resp)["choices"][0]["message"]
+            if message.get("reasoning_content"):
+                print(message["reasoning_content"])
+            print(message.get("content") or "")
+            sys.exit(0)
         for raw_line in resp:
             line = raw_line.decode("utf-8", errors="replace").strip()
             if not line.startswith("data: "):

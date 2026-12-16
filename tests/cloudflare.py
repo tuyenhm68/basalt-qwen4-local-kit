@@ -1,0 +1,173 @@
+"""Local-only integration tests. No Cloudflare account, GPU or public URL."""
+import asyncio
+import contextlib
+import io
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import AsyncMock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import internet_gateway as g
+
+if __name__ == "__main__":
+    g.CACHE.mkdir(mode=0o700, exist_ok=True)
+    g.dependencies()
+from aiohttp import ClientSession, web
+from aiohttp.test_utils import TestServer
+
+
+class Sharing(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.auth = {"Authorization": "Bearer " + "x"*40}
+        self.received = []
+
+        async def upstream(request):
+            self.received.append((request.raw_path, dict(request.headers)))
+            if request.headers.get("Authorization") != "Bearer private":
+                return web.Response(status=401)
+            if request.method == "GET":
+                return web.json_response({"data": [{"id": "test"}]})
+            obj = await request.json()
+            if obj.get("stream"):
+                await asyncio.sleep(0.08)
+                if obj.get("fail"):
+                    return web.Response(status=400)
+                out = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+                await out.prepare(request)
+                await out.write(b"data: hello\n\n")
+                await asyncio.sleep(0.08)
+                await out.write(b"data: [DONE]\n\n")
+                return out
+            return web.json_response({"ok": True})
+
+        local = web.Application()
+        local.router.add_route("*", "/{rest:.*}", upstream)
+        self.server = TestServer(local)
+        await self.server.start_server()
+        self.addAsyncCleanup(self.server.close)
+        self.client = ClientSession()
+        self.addAsyncCleanup(self.client.close)
+        self.gw = g.Gateway(self.client, self.server.port, "private", "x"*40, "named")
+        public = web.Application(client_max_size=g.MAX_BODY+1)
+        public.router.add_route("*", "/{rest:.*}", self.gw.handle)
+        self.public = TestServer(public)
+        await self.public.start_server()
+        self.addAsyncCleanup(self.public.close)
+
+    async def test_auth_and_routes(self):
+        await asyncio.to_thread(g.check_server, self.server.port, "private")
+        self.received.clear()
+        for route in ("/", "/api/logs", "/api/monitor", "/api/state", "/v1/models?test=1",
+                      "/v1/models/", "/v1/chat/completions"):
+            async with self.client.get(self.public.make_url(route), headers=self.auth) as r:
+                self.assertEqual(r.status, 404)
+        url = self.public.make_url("/v1/models")
+        for headers in ({}, {"Authorization": "Bearer private"}, {"x-api-key": "wrong"}):
+            async with self.client.get(url, headers=headers) as r:
+                self.assertEqual(r.status, 401)
+                self.assertEqual(r.headers["X-Basalt-Probe"], self.gw.probe)
+        self.assertFalse(self.received)
+        async with self.client.get(url, headers={**self.auth, "Cookie": "private=1"}) as r:
+            self.assertEqual(r.status, 200)
+        self.assertEqual(self.received[0][1]["Authorization"], "Bearer private")
+        self.assertNotIn("Cookie", self.received[0][1])
+        self.gw.key = "z"*40
+        async with self.client.get(url, headers=self.auth) as r:
+            self.assertEqual(r.status, 401)
+
+    async def test_quick(self):
+        self.gw.mode = "quick"
+        url = self.public.make_url("/v1/chat/completions")
+        for data in ({"stream": True}, {"stream": "false"}, {"image_url": {"url": "file:///demo"}},
+                     {"type": "image", "source": {"path": "/tmp/demo"}},
+                     {"file_url": "https://example.invalid"}, {"type": "video", "source": "local.mp4"}):
+            async with self.client.post(url, headers=self.auth, json=data) as r:
+                self.assertEqual(r.status, 400)
+        self.assertFalse(self.received)
+        for path in ("/v1/chat/completions", "/v1/messages", "/v1/responses"):
+            async with self.client.post(self.public.make_url(path), headers={"x-api-key": self.gw.key},
+                                        json={"stream": False, "image_url": "data:image/png;base64,AAAA"}) as r:
+                self.assertEqual(await r.json(), {"ok": True})
+        self.gw.active = 2
+        async with self.client.post(url, json={}, headers=self.auth) as r:
+            self.assertEqual(r.status, 429)
+        self.gw.active = 0
+        self.gw.allowed = 0
+        async with self.client.post(url, json={}, headers=self.auth) as r:
+            self.assertEqual(r.status, 429)
+
+    async def test_named(self):
+        url = self.public.make_url("/v1/chat/completions")
+        with patch.object(g, "HEARTBEAT", .015):
+            for fail in (False, True):
+                async with self.client.post(url, headers=self.auth, json={"stream": True, "fail": fail}) as r:
+                    self.assertEqual(r.content_type, "text/event-stream")
+                    body = await r.text()
+                    self.assertIn(": waiting", body)
+                    if fail:
+                        self.assertIn("event: error", body)
+                    else:
+                        self.assertIn("data: hello\n\n", body)
+                        self.assertIn(": keep-alive", body)
+                        self.assertIn("data: [DONE]", body)
+
+    async def test_verification(self):
+        proc = AsyncMock()
+        proc.returncode = 0
+        proc.communicate.return_value = (b"HTTP/2 401\r\nX-Basalt-Probe: demo\r\n\r\n401", b"")
+        with patch.object(g.asyncio, "create_subprocess_exec", return_value=proc) as spawn:
+            self.assertTrue(await g.verify_route("https://test.invalid/v1", "demo"))
+            with self.assertRaises(RuntimeError):
+                await g.verify_route("https://test.invalid/v1", "wrong")
+            self.assertNotIn("Authorization", str(spawn.call_args.args))
+            proc.communicate.return_value = (b"HTTP/2 502\r\n\r\n502", b"")
+            self.assertFalse(await g.verify_route("https://test.invalid/v1", "demo"))
+
+    async def test_real_listener(self):
+        async def local_only(gateway, binary, host, token):
+            async with self.client.get(g.GATEWAY + "/v1/models", headers=self.auth) as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual((await response.json())["data"][0]["id"], "test")
+        with patch.object(g, "tunnel", local_only):
+            await g.serve("quick", "", "", self.server.port, "private", self.gw.key, None)
+
+    async def test_connector(self):
+        for bad in ("http://evil.example", "bad/path", "localhost", "-x.example"):
+            with self.assertRaises(ValueError):
+                g.hostname(bad)
+        for mode in ("quick", "named"):
+            with tempfile.TemporaryDirectory() as tmp:
+                state = Path(tmp)
+                host = "ai.example.org" if mode == "named" else ""
+                self.gw.mode = mode
+                proc = AsyncMock()
+                proc.stdout = asyncio.StreamReader()
+                proc.stdout.feed_data(b" | https://demo-test.trycloudflare.com |\n")
+                proc.stdout.feed_eof()
+                proc.returncode = None
+                from unittest.mock import Mock
+                proc.terminate = Mock()
+                async def probe(url, nonce):
+                    self.assertEqual(url, "https://" + (host or "demo-test.trycloudflare.com") + "/v1")
+                    (state / "stop").touch()
+                    return nonce == self.gw.probe
+                capture = io.StringIO()
+                with patch.object(g, "STATE", state), patch.object(g, "verify_route", probe), \
+                     patch.object(g.asyncio, "create_subprocess_exec", return_value=proc) as spawn, \
+                     patch.object(sys.stdin, "isatty", return_value=False), contextlib.redirect_stdout(capture):
+                    await asyncio.wait_for(g.tunnel(self.gw, Path("cloudflared"), host, "secret-token"), 5)
+                self.assertNotIn("secret-token", str(spawn.call_args.args) + capture.getvalue())
+                if mode == "quick":
+                    self.assertIn(g.GATEWAY, spawn.call_args.args)
+                    self.assertNotIn("TUNNEL_TOKEN", spawn.call_args.kwargs["env"])
+                else:
+                    self.assertEqual(spawn.call_args.kwargs["env"]["TUNNEL_TOKEN"], "secret-token")
+                proc.terminate.assert_called_once()
+                self.assertFalse((state / "status").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
