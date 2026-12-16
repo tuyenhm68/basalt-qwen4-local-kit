@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import textwrap
 import time
 
 ROOT = Path(__file__).resolve().parent
@@ -525,26 +526,27 @@ def show_connection(url):
         ("R + Enter", "Doi Internet API key", "Rotate Internet API key"),
         ("S + Enter", "Dung chia se", "Stop sharing"),
     )
-    wide = shutil.get_terminal_size().columns >= 69
-    widths = (10, 25, 24) if wide else (10, 25)
-    border = "+" + "+".join("-" * (width + 2) for width in widths) + "+"
+    columns = shutil.get_terminal_size().columns
+    width = min(max(18, columns - 17), max(len(en) + len(vi) + 3 for _, vi, en in rows))
+    border = "+------------+" + "-" * (width + 2) + "+"
 
-    def row(*cells):
-        return "|" + "|".join(f" {cell:<{width}} " for cell, width in zip(cells, widths)) + "|"
+    def row(key, label):
+        return f"| {key:<10} | {label:<{width}} |"
 
-    header = row("Phim / Key", "Tieng Viet", "English") if wide else row("Phim / Key", "Tieng Viet / English")
-    lines = [f"Base URL: {url}", "", border, header, border]
+    lines = [f"Base URL: {url}", "", border, row("Key (Phim)", "Action (Chuc nang)"), border]
     for key, vi, en in rows:
-        if wide:
-            lines.append(row(key, vi, en))
-        else:
-            lines.extend([row(key, vi), row("", en)])
+        label = f"{en} ({vi})"
+        parts = [label] if len(label) <= width else [en, f"({vi})"]
+        for part in parts:
+            for line in textwrap.wrap(part, width):
+                lines.append(row(key, line))
+                key = ""
     lines.append(border)
     if ssh_session():
-        lines.extend(["", "SSH (OSC 52)", "Sao chep ve may cua ban.",
-                      "Copy to your local clipboard.",
-                      "Tranh ghi log phien co chua API key.",
-                      "Avoid logging sessions with API keys."])
+        lines.extend(["", "SSH (OSC 52)"])
+        for note in ("Copy to your local clipboard (Sao chep ve may cua ban).",
+                     "Avoid logging sessions with API keys (Tranh ghi log phien co chua API key)."):
+            lines.extend(textwrap.wrap(note, max(20, columns)))
     print("\n".join(lines), flush=True)
 
 

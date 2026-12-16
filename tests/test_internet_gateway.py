@@ -58,7 +58,7 @@ http.server.HTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_fo
 
 class Shortcuts(unittest.TestCase):
     def test_shortcut_table(self):
-        for columns in (42, 68, 69, 80):
+        for columns in (35, 42, 65, 66, 80):
             for ssh in (True, False):
                 with self.subTest(columns=columns, ssh=ssh), patch.object(g, "ssh_session", return_value=ssh), \
                         patch.object(g.shutil, "get_terminal_size", return_value=os.terminal_size((columns, 24))), \
@@ -66,14 +66,20 @@ class Shortcuts(unittest.TestCase):
                     g.show_connection("https://example.com/v1")
                     text = out.getvalue()
                     table = [line for line in text.splitlines() if line.startswith(("+", "|"))]
-                    self.assertEqual(len(table), 11 if columns >= 69 else 18)
+                    self.assertIn("Key (Phim)", table[1])
+                    self.assertIn("Action (Chuc nang)", table[1])
+                    self.assertTrue(all(line.count("|") == 3 for line in table if line.startswith("|")))
+                    if columns >= 66:
+                        self.assertEqual(len(table), 11)
                     self.assertTrue(all(len(line) == len(table[0]) <= columns for line in table))
                     keys = [line.split("|")[1].strip() for line in table[3:-1]]
                     self.assertEqual(list(filter(bool, keys)), ["Enter"] + [k + " + Enter" for k in "ACLKRS"])
-                    for label in ("Sao chep Admin API key", "Copy admin API key", "Dung chia se", "Stop sharing"):
-                        self.assertIn(label, text)
-                    for note in ("OSC 52", "Sao chep ve may cua ban.", "Copy to your local clipboard."):
-                        self.assertEqual(note in text, ssh)
+                    actions = " ".join(line.split("|")[2].strip() for line in table[3:-1])
+                    self.assertIn("Copy admin API key (Sao chep Admin API key)", actions)
+                    self.assertIn("Stop sharing (Dung chia se)", actions)
+                    self.assertEqual("OSC 52" in text, ssh)
+                    self.assertEqual("Copy to your local clipboard (Sao chep ve may cua ban)." in
+                                     " ".join(text.split()), ssh)
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
