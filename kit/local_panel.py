@@ -72,17 +72,80 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def dashboard(self):
+        panel = self.server
+        origin = "http://" + panel.host
+        if self.headers.get("Host") != panel.host or self.headers.get("Origin", origin) != origin:
+            return self.reply(403)
+        target = self.path[len("/ui"):]
+        path = target.partition("?")[0]
+        public = path in ("/", "/api-monitor", "/health") or re.fullmatch(
+            r"/(?:web|fonts)/[A-Za-z0-9_-]+\.(?:js|css|svg|png|woff2|ico)", path)
+        headers = {}
+        body = None
+        if self.command == "POST":
+            if self.headers.get("Origin") != origin or path not in (
+                    "/api/pricing", "/api/totals-reset", "/api/monitor/clear", "/v1/load", "/v1/unload"):
+                return self.reply(403)
+        elif not public and path not in ("/api/state/stream", "/api/logs/stream", "/api/monitor"):
+            return self.reply(404)
+        if not public:
+            if not hmac.compare_digest(self.headers.get("Authorization", "").encode(),
+                                       ("Bearer " + panel.ui_token).encode()):
+                return self.reply(401)
+            headers["Authorization"] = "Bearer " + panel.key
+        if self.command == "POST":
+            size = self.headers.get("Content-Length", "")
+            if not re.fullmatch("[0-9]{1,7}", size) or int(size) > 1024 * 1024:
+                return self.reply(413)
+            if self.headers.get_content_type() != "application/json" or self.headers.get("Transfer-Encoding"):
+                return self.reply(400)
+            body = self.rfile.read(int(size))
+            headers["Content-Type"] = "application/json"
+
+        # Only the fixed local Basalt instance receives the actual key. Never follow redirects.
+        conn = http.client.HTTPConnection("127.0.0.1", panel.api_port, timeout=60)
+        sent = False
+        try:
+            conn.request(self.command, target, body, headers)
+            response = conn.getresponse()
+            if 300 <= response.status < 400:
+                return self.reply(502)
+            self.send_response(response.status)
+            self.send_header("Content-Type", response.getheader("Content-Type", "application/octet-stream"))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                             "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            sent = True
+            # read1 delivers live state/log events without waiting for a full buffer.
+            while chunk := response.read1(65536):
+                self.wfile.write(chunk)
+        except (OSError, http.client.HTTPException, ValueError):
+            if not sent:
+                self.reply(502)
+        finally:
+            conn.close()
+
     def do_GET(self):
+        if self.path.startswith("/ui/"):
+            return self.dashboard()
         if self.path != "/" or self.headers.get("Host") != self.server.host:
             return self.reply(403)
         self.reply(200, self.server.page)
 
     def do_POST(self):
+        if self.path.startswith("/ui/"):
+            return self.dashboard()
         panel = self.server
         if (self.headers.get("Host") != panel.host or self.headers.get("Origin") != "http://" + panel.host
                 or not hmac.compare_digest(self.headers.get("Authorization", "").encode(),
                                            ("Bearer " + panel.token).encode())):
             return self.reply(403)
+        if self.path == "/login":
+            return self.reply(200, panel.ui_token)
         if self.path == "/key":
             return self.reply(200, panel.key)
         if self.path != "/status":
@@ -99,6 +162,7 @@ class Panel(ThreadingHTTPServer):
         self.api_port, self.key = api_port, key
         self.urls = [f"http://{ip}:{api_port}/v1" for ip in ["127.0.0.1", *lan_addresses()]]
         self.token = secrets.token_urlsafe(32)
+        self.ui_token = "kit-" + secrets.token_urlsafe(32)
         super().__init__(("127.0.0.1", port), Handler)
         self.host = f"127.0.0.1:{self.server_port}"
 

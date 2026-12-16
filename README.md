@@ -112,10 +112,10 @@ Run `start.bat` or `bash start.sh` and open the **private link** printed next to
 
 - Use **Copy URL** on the server or **Copy LAN URL** on another device. Selecting a LAN address also updates the **Basalt UI · LAN** link.
 - Click **Copy key** for the Basalt API key. Once the models appear, select one and click **Copy ID**.
-- Under **Basalt Admin**, click **Copy Admin key**, open **Open Basalt UI**, paste the key into **API KEY** and click **Connect**. Basalt UI and the local API use the same key.
+- Under **Basalt Admin**, click **Open Basalt UI** to sign in automatically in a new tab. Allow pop-ups for the panel if prompted. The tab uses a temporary token. The local proxy adds the Admin key on requests to Basalt. For direct access on port 8080 or over LAN, use **Copy Admin key**, paste it into **API KEY** and click **Connect**.
 - The panel listens only on `127.0.0.1:8089`. If the port is busy, Basalt still starts. No Internet tunnel or gateway on port 8088 is needed.
 
-From Windows, connect with `ssh -L 8089:127.0.0.1:8089 user@UBUNTU_IP`, run `bash start.sh` on Ubuntu and open the private link on Windows. This forwards only the panel. Use the Ubuntu LAN IP for the API on Windows. To forward the Basalt UI as well, add `-L 8080:127.0.0.1:8080` before the username.
+From Windows, connect with `ssh -L 8089:127.0.0.1:8089 user@UBUNTU_IP`, run `bash start.sh` on Ubuntu and open the private link on Windows. Forwarding port 8089 is enough for the panel and **Open Basalt UI**. Use the Ubuntu LAN IP for API clients on Windows.
 
 ## API
 

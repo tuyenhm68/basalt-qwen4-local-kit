@@ -31,8 +31,8 @@ span{font-size:13px;border-radius:20px;padding:6px 12px;background:#282f38}span.
   <div class="row"><label>API key</label><code>•••• •••• •••• ••••</code><button id="copykey" disabled>Copy key</button></div>
 </section>
 <section>
-  <div class="bar"><h2>Basalt Admin</h2><a id="ui" target="_blank" rel="noreferrer" hidden>Open Basalt UI ↗</a></div>
-  <p>Basalt UI uses the same key as the local API. Paste it into API KEY and click Connect.</p>
+  <div class="bar"><h2>Basalt Admin</h2><button id="ui" hidden>Open Basalt UI ↗</button></div>
+  <p>Open Basalt UI signs you in automatically. For <a id="direct" hidden target="_blank" rel="noreferrer">direct access</a> or LAN access, use Copy Admin key.</p>
   <div class="row"><label>Admin key</label><code>•••• •••• •••• ••••</code><button id="copyadmin" disabled>Copy Admin key</button></div>
   <div class="row" id="lanrow" hidden><label>Basalt UI · LAN</label><a id="lanui" target="_blank" rel="noreferrer"></a></div>
 </section>
@@ -46,7 +46,11 @@ try {
   if (token) {
     sessionStorage.setItem('basalt.local', token)
     history.replaceState(null, '', '/')
-  } else token = sessionStorage.getItem('basalt.local')
+  } else {
+    token = sessionStorage.getItem('basalt.local')
+    // The native request monitor links back to the origin root.
+    if (!token && sessionStorage.getItem('basalt.key')?.startsWith('kit-')) location.replace('/ui/')
+  }
 } catch {}
 const notice = msg => { el('notice').textContent = msg }
 async function request(path) {
@@ -64,7 +68,7 @@ function options(id, values) {
 }
 function lock() {
   for (const button of document.querySelectorAll('button')) button.disabled = true
-  el('ui').hidden = true
+  el('ui').hidden = el('direct').hidden = true
   el('lanrow').hidden = true
   el('state').className = ''
 }
@@ -79,8 +83,9 @@ async function refresh() {
     options('model',models)
     el('state').textContent = {ready:'Connected',waiting:'Waiting for Basalt…',unauthorized:'API key rejected'}[state]
     el('state').className = state === 'ready' ? 'on' : ''
-    el('ui').href = new URL(urls[0]).origin
-    el('ui').hidden = false
+    el('direct').href = new URL(urls[0]).origin
+    el('ui').hidden = el('direct').hidden = false
+    el('ui').disabled = state !== 'ready'
     el('copyid').disabled = !models.length
     el('copyurl').disabled = el('copykey').disabled = el('copyadmin').disabled = false
   } catch (err) {
@@ -104,6 +109,21 @@ function updateLAN() {
   if (!el('lan').disabled) {
     const link = new URL('/', el('lan').value).href
     el('lanui').href = el('lanui').textContent = link
+  }
+}
+el('ui').onclick = async () => {
+  const tab = window.open('about:blank', '_blank')
+  if (!tab) return notice('Allow pop-ups for the local panel, then try again.')
+  try {
+    tab.opener = null
+    // A new tab starts with a copy of the parent's session storage.
+    tab.sessionStorage.removeItem('basalt.local')
+    const session = await request('login')
+    tab.sessionStorage.setItem('basalt.key', session)
+    tab.location.replace('/ui/')
+  } catch {
+    tab.close()
+    notice('Auto login failed. Reopen the private panel link or use direct access.')
   }
 }
 el('lan').onchange = updateLAN

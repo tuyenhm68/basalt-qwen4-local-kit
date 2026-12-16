@@ -13,10 +13,24 @@ import local_panel as lp
 
 class FakeAPI(BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path in ("/", "/api/state/stream", "/api/monitor?id=5"):
+            self.server.last_auth = self.headers.get("Authorization")
+            self.send_response(200 if self.path == "/" or self.server.last_auth == "Bearer demo-key" else 401)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            self.wfile.write(b"data: {}\n\n")
+            return
         self.send_response(200 if self.path == "/v1/models" and
                            self.headers.get("Authorization") == "Bearer demo-key" else 401)
         self.end_headers()
         self.wfile.write(b'{"data":[{"id":"demo-model"}]}')
+
+    def do_POST(self):
+        self.server.last_auth = self.headers.get("Authorization")
+        self.server.body = self.rfile.read(int(self.headers["Content-Length"]))
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"true")
 
     def log_message(self, *args):
         pass
@@ -61,6 +75,36 @@ class PanelTest(unittest.TestCase):
         self.assertEqual(self.post("/key"), (200, "demo-key"))
         self.panel.key = "wrong"
         self.assertEqual(self.post("/status")[1]["state"], "unauthorized")
+
+    def test_auto_login(self):
+        self.assertEqual(self.post("/login", Authorization="")[0], 403)
+        code, session = self.post("/login")
+        self.assertEqual(code, 200)
+        self.assertNotIn(session, ("demo-key", self.panel.token))
+        auth = {"Authorization": "Bearer " + session}
+        self.assertEqual(self.post("/key", **auth)[0], 403)
+
+        def fetch(path, headers=None, body=None):
+            conn = http.client.HTTPConnection(self.panel.host, timeout=3)
+            conn.request("GET" if body is None else "POST", path, body, headers or {})
+            response = conn.getresponse()
+            result = response.status, response.read()
+            conn.close()
+            return result
+
+        self.assertEqual(fetch("/ui/")[0], 200)
+        self.assertIsNone(self.api.last_auth)
+        self.assertEqual(fetch("/ui/api/state/stream")[0], 401)
+        self.assertEqual(fetch("/ui/api/state/stream", auth), (200, b"data: {}\n\n"))
+        self.assertEqual(self.api.last_auth, "Bearer demo-key")
+        self.assertEqual(fetch("/ui/api/monitor?id=5", auth)[0], 200)
+        self.assertEqual(fetch("/ui/../key", auth)[0], 404)
+        self.assertEqual(fetch("/ui/v1/chat/completions", auth)[0], 404)
+        self.assertEqual(fetch("/ui/v1/load", auth, "{}")[0], 403)
+        auth.update({"Origin": "http://" + self.panel.host, "Content-Type": "application/json"})
+        self.assertEqual(fetch("/ui/v1/load", auth, "{}")[0], 200)
+        self.assertEqual(self.api.body, b"{}")
+        self.assertEqual(self.api.last_auth, "Bearer demo-key")
 
     def test_private_access(self):
         self.assertEqual(self.panel.server_address[0], "127.0.0.1")

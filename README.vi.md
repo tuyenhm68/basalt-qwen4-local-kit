@@ -112,10 +112,10 @@ Khi chạy `start.bat` hoặc `bash start.sh`, mở **đường dẫn riêng** �
 
 - Dùng **Copy URL** trên máy chủ hoặc **Copy LAN URL** cho máy khác trong mạng. Khi chọn IP LAN, liên kết **Basalt UI · LAN** cũng đổi theo.
 - Bấm **Copy key** để lấy API key của Basalt. Khi danh sách model hiện ra, chọn model rồi bấm **Copy ID**.
-- Trong mục **Basalt Admin**, bấm **Copy Admin key**, chọn **Open Basalt UI**, dán khóa vào ô **API KEY** rồi bấm **Connect**. Giao diện quản trị và API nội bộ dùng chung một khóa.
+- Trong **Basalt Admin**, bấm **Open Basalt UI** để tự đăng nhập trong tab mới. Nếu trình duyệt chặn cửa sổ bật lên, hãy cho phép trang Control Panel mở tab. Tab quản trị dùng mã phiên tạm, proxy nội bộ gắn Admin key khi gọi Basalt. Khi mở trực tiếp qua cổng 8080 hoặc LAN, bấm **Copy Admin key**, dán vào **API KEY** rồi bấm **Connect**.
 - Panel chỉ lắng nghe tại `127.0.0.1:8089`. Nếu cổng này bận, Basalt vẫn chạy. Không cần cổng 8088 hay tunnel Internet.
 
-Nếu dùng Windows để SSH vào Ubuntu, kết nối bằng `ssh -L 8089:127.0.0.1:8089 user@IP_UBUNTU`, chạy `bash start.sh` rồi mở liên kết riêng trên Windows. Lệnh này chỉ chuyển tiếp cổng panel. Dùng IP LAN của Ubuntu cho API trên Windows. Để mở cả Basalt UI qua SSH, thêm `-L 8080:127.0.0.1:8080` trước tên người dùng.
+Nếu dùng Windows để SSH vào Ubuntu, kết nối bằng `ssh -L 8089:127.0.0.1:8089 user@IP_UBUNTU`, chạy `bash start.sh` rồi mở liên kết riêng trên Windows. Chỉ cần chuyển tiếp cổng 8089 để dùng Control Panel và **Open Basalt UI**. Dùng IP LAN của Ubuntu cho API trên Windows.
 
 ## API
 
