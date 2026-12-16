@@ -110,7 +110,7 @@ bash start.sh install
 
 Run `start.bat` or `bash start.sh` and open the **private link** printed next to `Control Panel (rieng tu)`. Include the code after `#`. Anyone with access to this link and the panel can copy the API key. Keep it out of screenshots and shared logs. Refreshing the same tab preserves the session. Use the new link after a restart.
 
-- Select `127.0.0.1` for clients on the Basalt host. For another computer, choose the server's LAN IP and click **Copy URL**.
+- Use **Copy URL** on the server or **Copy LAN URL** on another device. Selecting a LAN address also updates the **Basalt UI · LAN** link.
 - Click **Copy key** for the Basalt API key. Once the models appear, select one and click **Copy ID**.
 - The panel listens only on `127.0.0.1:8089`. If the port is busy, Basalt still starts. No Internet tunnel or gateway on port 8088 is needed.
 

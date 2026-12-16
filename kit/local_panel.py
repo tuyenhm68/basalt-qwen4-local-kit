@@ -24,8 +24,16 @@ def lan_addresses():
     if not addresses:
         with contextlib.suppress(OSError):
             addresses.update(socket.gethostbyname_ex(socket.gethostname())[2])
+    # UDP connect asks the OS for the default source address without sending data.
+    preferred = None
+    with contextlib.suppress(OSError):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("192.0.2.1", 9))
+            preferred = probe.getsockname()[0]
+            addresses.add(preferred)
     nets = [ipaddress.ip_network(c) for c in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
-    return sorted(a for a in addresses if any(ipaddress.ip_address(a) in net for net in nets))
+    private = [a for a in addresses if any(ipaddress.ip_address(a) in net for net in nets)]
+    return sorted(private, key=lambda a: (a != preferred, a))
 
 
 def models(port, key):
@@ -115,6 +123,8 @@ def main(launcher):
         return subprocess.call(cmd)
     with panel:
         threading.Thread(target=panel.serve_forever, daemon=True).start()
+        if len(panel.urls) > 1:
+            print(f"LAN API: {panel.urls[1]}  |  Basalt UI: {panel.urls[1].removesuffix('v1')}", flush=True)
         print(f"Control Panel (rieng tu): http://{panel.host}/#{panel.token}", flush=True)
         try:
             return subprocess.call(cmd)

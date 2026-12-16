@@ -45,6 +45,12 @@ class PanelTest(unittest.TestCase):
         conn.close()
         return result
 
+    def test_default_route_before_virtual_adapters(self):
+        with patch.object(lp.sys, "platform", "win32"), patch.object(lp.socket, "socket") as probe, \
+                patch.object(lp.socket, "gethostbyname_ex", return_value=("", [], ["172.17.0.1", "127.0.0.1"])):
+            probe.return_value.__enter__.return_value.getsockname.return_value = ("192.168.1.3", 1234)
+            self.assertEqual(lp.lan_addresses(), ["192.168.1.3", "172.17.0.1"])
+
     def test_status_and_key(self):
         code, data = self.post("/status")
         self.assertEqual(code, 200)

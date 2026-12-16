@@ -17,6 +17,7 @@ button:hover,a:hover{background:#43505c}button:disabled{opacity:.4;cursor:defaul
 p,small{color:#acbac5;font-size:13px}#notice{color:#ffd198;min-height:24px;margin-right:auto}input{accent-color:#ff904e}
 span{font-size:13px;border-radius:20px;padding:6px 12px;background:#282f38}span.on{color:#89ebbd;background:#19362e}
 @media(max-width:570px){.row label{width:100%}section{padding:15px}.row{gap:6px}}
+[hidden]{display:none!important} #lanui{overflow-wrap:anywhere}
 </style>
 <main>
 <header><b>BASALT / LOCAL KIT</b><span id="state">Connecting…</span></header>
@@ -24,7 +25,9 @@ span{font-size:13px;border-radius:20px;padding:6px 12px;background:#282f38}span.
 <section>
   <div class="bar"><h2>Local API</h2><a id="ui" target="_blank" rel="noreferrer" hidden>Open Basalt UI ↗</a></div>
   <p>Use the local URL on this computer or select the server’s LAN address on another device.</p>
-  <div class="row"><label for="url">Base URL</label><select id="url"></select><button id="copyurl" disabled>Copy URL</button></div>
+  <div class="row"><label>Local API URL</label><code id="url"></code><button id="copyurl" disabled>Copy URL</button></div>
+  <div class="row"><label for="lan">LAN API URL</label><select id="lan" disabled></select><button id="copylan" disabled>Copy LAN URL</button></div>
+  <div class="row" id="lanrow" hidden><label>Basalt UI · LAN</label><a id="lanui" target="_blank" rel="noreferrer"></a></div>
   <div class="row"><label for="model">Model ID</label><select id="model"></select><button id="copyid" disabled>Copy ID</button></div>
   <div class="row"><label>API key</label><code>•••• •••• •••• ••••</code><button id="copykey" disabled>Copy key</button></div>
 </section>
@@ -63,7 +66,10 @@ async function refresh() {
   try {
     if (!token) throw Error('403')
     const {state,models,urls} = await request('status')
-    options('url',urls)
+    el('url').textContent = urls[0]
+    options('lan',urls.length > 1 ? urls.slice(1) : ['No LAN address detected'])
+    el('copylan').disabled = el('lan').disabled = urls.length < 2
+    updateLAN()
     options('model',models)
     el('state').textContent = {ready:'Connected',waiting:'Waiting for Basalt…',unauthorized:'API key rejected'}[state]
     el('state').className = state === 'ready' ? 'on' : ''
@@ -87,7 +93,16 @@ async function copy(label, value) {
     notice(label+' copied.')
   } catch { notice('Copy failed. Check clipboard permissions and the private link.') }
 }
-el('copyurl').onclick = () => copy('Base URL', () => el('url').value)
+function updateLAN() {
+  el('lanrow').hidden = el('lan').disabled
+  if (!el('lan').disabled) {
+    const link = new URL('/', el('lan').value).href
+    el('lanui').href = el('lanui').textContent = link
+  }
+}
+el('lan').onchange = updateLAN
+el('copylan').onclick = () => copy('LAN API URL', () => el('lan').value)
+el('copyurl').onclick = () => copy('Local API URL', () => el('url').textContent)
 el('copyid').onclick = () => copy('Model ID', () => el('model').value)
 el('copykey').onclick = () => copy('API key', () => request('key'))
 refresh()

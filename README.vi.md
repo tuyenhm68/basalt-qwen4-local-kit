@@ -110,7 +110,7 @@ bash start.sh install
 
 Khi chạy `start.bat` hoặc `bash start.sh`, mở **đường dẫn riêng** ở dòng `Control Panel (rieng tu)` trong terminal. Sao chép cả phần sau dấu `#`. Đường dẫn này cho phép lấy API key, vì vậy đừng chia sẻ hoặc chụp màn hình dòng này. F5 giữ phiên trong cùng tab. Khi khởi động lại server, mở liên kết mới.
 
-- Chọn URL `127.0.0.1` nếu ứng dụng chạy cùng máy với Basalt. Trên máy khác, chọn IP LAN của server rồi bấm **Copy URL**.
+- Dùng **Copy URL** trên máy chủ hoặc **Copy LAN URL** cho máy khác trong mạng. Khi chọn IP LAN, liên kết **Basalt UI · LAN** cũng đổi theo.
 - Bấm **Copy key** để lấy API key của Basalt. Khi danh sách model hiện ra, chọn model rồi bấm **Copy ID**.
 - Panel chỉ lắng nghe tại `127.0.0.1:8089`. Nếu cổng này bận, Basalt vẫn chạy. Không cần cổng 8088 hay tunnel Internet.
 
