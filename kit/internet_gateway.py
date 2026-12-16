@@ -97,7 +97,7 @@ def local_server(port, key, start):
         launcher = next((ROOT / name for name in ("kit/Start-Qwen4.bat", "Start-Qwen4.bat", "run_qwen.bat")
                          if (ROOT / name).is_file()), None)
         if not launcher:
-            raise RuntimeError("Khong tim thay Start-Qwen4.bat. Hay chay start.bat install.")
+            raise RuntimeError("Khong tim thay Start-Qwen4.bat. Hay chay install.bat.")
         command = [str(Path(os.environ["SystemRoot"]) / "System32/cmd.exe"),
                    "/d", "/c", ".\\" + str(launcher.relative_to(ROOT))]
         options = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}

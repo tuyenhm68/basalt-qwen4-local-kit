@@ -4,7 +4,9 @@
 
 Bộ cài này chạy Qwen4-35B-A3B trên máy có GPU NVIDIA. Bộ cài chọn bản Basalt và model theo GPU đầu tiên mà `nvidia-smi` liệt kê, sau đó tạo lệnh khởi động theo dung lượng VRAM.
 
-**Windows** — Nhấp đúp `start.bat`. **Ubuntu** — Chạy `bash start.sh`. Lần đầu, bộ cài tải model rồi tự chạy server. Những lần sau, server chạy ngay. Giữ cửa sổ mở.
+**Windows** — Nhấp đúp `install.bat` để cài đặt. Sau đó, mỗi lần sử dụng chỉ cần mở `start.bat`.
+
+**Ubuntu** — Chạy `bash start.sh`. Lần đầu, script cài đặt và khởi động server.
 
 Dùng `http://127.0.0.1:8080/v1` trên cùng máy hoặc `http://IP_LAN:8080/v1` từ máy khác trong mạng. Cả hai dùng `MY_API_KEY`. Launcher không mở tunnel Internet. Basalt lắng nghe trên mọi giao diện mạng, vì vậy chỉ cho phép truy cập từ mạng tin cậy trong tường lửa.
 
@@ -32,10 +34,11 @@ cd basalt-qwen4-local-kit
 ### Cài đặt bằng cách nhấp đúp
 
 1. Nếu tải bản ZIP, hãy giải nén toàn bộ trước khi chạy.
-2. Nhấp đúp `start.bat` ở thư mục gốc repo. Chấp thuận yêu cầu của Windows nếu bạn tin cậy bộ cài. Giữ cửa sổ mở trong lúc tải model.
-3. Nếu tải bị gián đoạn, chạy `start.bat install` trong CMD để tải tiếp.
+2. Nhấp đúp `install.bat` ở thư mục gốc repo. Chấp thuận yêu cầu của Windows nếu bạn tin cậy bộ cài. Giữ cửa sổ mở trong lúc tải model.
+3. Nếu tải bị gián đoạn, chạy lại `install.bat` để tải tiếp.
+4. Khi cài xong, nhấp đúp `start.bat` để chạy Basalt và Control Panel. Giữ cửa sổ này mở.
 
-Thư mục chứa `start.bat` cũng là thư mục cài Basalt. Hãy giải nén repo vào ổ đĩa còn đủ chỗ và giữ lại thư mục này sau khi cài. Model nằm trong `.\models`. Nếu đã cài ở nơi khác, dùng `-InstallDir "$HOME\basalt"` khi cập nhật hoặc tải model để tiếp tục dùng bản cũ. Bộ cài không tự di chuyển dữ liệu.
+Thư mục chứa `install.bat` cũng là thư mục cài Basalt. Hãy giải nén repo vào ổ đĩa còn đủ chỗ và giữ lại thư mục này sau khi cài. Model nằm trong `.\models`. Nếu đã cài ở nơi khác, dùng `-InstallDir "$HOME\basalt"` khi cập nhật hoặc tải model để tiếp tục dùng bản cũ. Bộ cài không tự di chuyển dữ liệu.
 
 Bộ cài tạo khóa API ngẫu nhiên cho bản cài mới và dùng lại khóa hiện có khi cài lại. Bạn có thể xem `MY_API_KEY` trong `kit/Start-Qwen4.bat`. Hãy giữ bí mật khóa này.
 
@@ -53,7 +56,7 @@ Sau khi kiểm tra GPU và driver, script chỉ cài thành phần còn thiếu.
 
 Miniconda được cài riêng cho người dùng hiện tại trong `$env:USERPROFILE\miniconda3`, không thay Python mặc định và không thêm thư mục Python vào `PATH`. Script tạo môi trường `basalt` với Python 3.12, cài các DLL CUDA 13, tải model và tạo launcher.
 
-Khi tạo môi trường mới, bộ cài chỉ tải Python 3.12, pip và các gói phụ thuộc từ `conda-forge` cho bước này. Cấu hình kênh Conda của bạn được giữ nguyên. Nếu gặp lỗi `CondaToSNonInteractiveError` với bản cài cũ, hãy cập nhật repo rồi chạy lại `start.bat`. Không cần gỡ Miniconda.
+Khi tạo môi trường mới, bộ cài chỉ tải Python 3.12, pip và các gói phụ thuộc từ `conda-forge` cho bước này. Cấu hình kênh Conda của bạn được giữ nguyên. Nếu gặp lỗi `CondaToSNonInteractiveError` với bản cài cũ, hãy cập nhật repo rồi chạy lại `install.bat`. Không cần gỡ Miniconda.
 
 Bộ cài tìm `CONDA_EXE`, sau đó kiểm tra `PATH` và các thư mục cài Miniconda, Anaconda hoặc Miniforge thông dụng. Nếu cài ở nơi khác, đặt biến `$env:CONDA_EXE` trỏ tới tệp thực thi trước khi chạy bộ cài.
 

@@ -8,6 +8,7 @@ from pathlib import Path
 with tempfile.TemporaryDirectory(prefix="Basalt local ") as tmp:
     root = Path(tmp)
     shutil.copy(Path(__file__).resolve().parents[1] / "start.bat", root)
+    shutil.copy(Path(__file__).resolve().parents[1] / "install.bat", root)
     (root / "windows").mkdir()
     (root / "kit").mkdir()
     (root / "windows/Install-Basalt-Windows.ps1").write_text("""
@@ -17,13 +18,17 @@ if (!$SkipStrataIntegration) { exit 1 }
 Set-Content kit/Start-Qwen4.bat -Encoding ascii -Value '@echo server %BASALT_CHECK_UPDATES%', '@exit /b 0'
 """)
 
-    def run(*args, code=0):
-        result = subprocess.run(["cmd", "/d", "/c", "start.bat", *args], cwd=root,
+    def run(*args, code=0, script="start.bat"):
+        result = subprocess.run(["cmd", "/d", "/c", script, *args], cwd=root,
                                 input="", capture_output=True, text=True, timeout=15)
         assert result.returncode == code, result
         return result.stdout.strip()
 
-    assert run().splitlines() == ["installed", "server 0"]
+    assert "install.bat" in run(code=1)
+    assert not (root / "kit/Start-Qwen4.bat").exists()
+    output = run(script="install.bat")
+    assert output.startswith("installed") and "server 0" not in output
+    assert (root / "kit/Start-Qwen4.bat").exists()
     assert run() == "server 0"
     assert run("start") == "server 0"
     assert "server" not in run("export", code=2)
@@ -35,7 +40,10 @@ Set-Content kit/Start-Qwen4.bat -Encoding ascii -Value '@echo server %BASALT_CHE
     (root / "kit/Find-Conda.ps1").write_text("'" + sys.executable.replace("'", "''") + "'")
     (root / "kit/Start-Qwen4.bat").write_text(
         '@echo off\nset "MY_API_KEY=test-only"\nset "PORT=8892"\necho server\nexit /b 0\n')
+    # Ask the OS for a free port in the temporary test copy.
+    panel = root / "kit/local_panel.py"
+    panel.write_bytes(panel.read_bytes().replace(b"port=8089", b"port=0"))
     result = run()
     assert "Control Panel (rieng tu)" in result and result.endswith("server") and "test-only" not in result
-    assert run("install") == "installed"
+    assert "install.bat" in run("install", code=2)
     print("PASS Windows direct startup, first install and legacy launcher")

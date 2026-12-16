@@ -4,7 +4,9 @@
 
 Run Qwen4-35B-A3B locally on an NVIDIA GPU. The installer picks the Basalt build and model for the first GPU listed by `nvidia-smi`, then configures the launcher for its VRAM.
 
-**Windows** — Double-click `start.bat`. **Ubuntu** — Run `bash start.sh`. The first run installs Basalt, downloads the model and starts the server. Later runs start the server directly. Keep the terminal open.
+**Windows** — Double-click `install.bat` once to install. Then open `start.bat` whenever you want to run Basalt.
+
+**Ubuntu** — Run `bash start.sh`. The first run installs and starts the server.
 
 Use `http://127.0.0.1:8080/v1` on this machine or `http://LAN_IP:8080/v1` from the LAN. Both use `MY_API_KEY`. The launcher opens no Internet tunnel. Basalt listens on all interfaces, so limit firewall access to trusted networks.
 
@@ -32,10 +34,11 @@ cd basalt-qwen4-local-kit
 ### Double-click to install
 
 1. If you downloaded a ZIP file, extract the entire archive first.
-2. Double-click `start.bat` at the repository root. Approve Windows prompts if you trust the installer. Keep the window open while the model downloads.
-3. If the download stops, run `start.bat install` in CMD to resume.
+2. Double-click `install.bat` at the repository root. Approve Windows prompts if you trust the installer. Keep the window open while the model downloads.
+3. If the download stops, rerun `install.bat` to resume.
+4. After installation, double-click `start.bat` to launch Basalt and the Control Panel. Keep this window open.
 
-Basalt installs in the folder containing `start.bat`. Extract the repository to a drive with enough free space and keep this folder after installation. Models are stored in `.\models`. For an existing installation elsewhere, pass `-InstallDir "$HOME\basalt"` when updating or downloading models to keep using that installation. Existing files are not moved automatically.
+Basalt installs in the folder containing `install.bat`. Extract the repository to a drive with enough free space and keep this folder after installation. Models are stored in `.\models`. For an existing installation elsewhere, pass `-InstallDir "$HOME\basalt"` when updating or downloading models to keep using that installation. Existing files are not moved automatically.
 
 The installer generates a random API key for new installations and reuses the existing key on reinstall. You can find `MY_API_KEY` in `kit/Start-Qwen4.bat`. Keep this key private.
 
@@ -53,7 +56,7 @@ After checking the GPU and driver, the script installs only missing prerequisite
 
 Miniconda installs for the current user in `$env:USERPROFILE\miniconda3` without replacing the default Python or adding Python directories to `PATH`. The script creates the `basalt` environment with Python 3.12, installs CUDA 13 DLLs, downloads the model and writes the launcher.
 
-For new environments, the installer uses only `conda-forge` to obtain Python 3.12, pip and their dependencies. Your existing Conda channel settings stay unchanged. If an older installer stopped with `CondaToSNonInteractiveError`, update the repository and rerun `start.bat`. Keep your existing Miniconda installation.
+For new environments, the installer uses only `conda-forge` to obtain Python 3.12, pip and their dependencies. Your existing Conda channel settings stay unchanged. If an older installer stopped with `CondaToSNonInteractiveError`, update the repository and rerun `install.bat`. Keep your existing Miniconda installation.
 
 The installer checks `CONDA_EXE`, then `PATH` and common Miniconda, Anaconda and Miniforge folders. For a custom location, set `$env:CONDA_EXE` to the executable before running the installer.
 
