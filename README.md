@@ -147,31 +147,33 @@ If SSH disconnects (including exit 255), the launcher retries after 2, 5, 10, 20
 
 ### Local Kit Control Panel
 
-Start Export URL in an interactive terminal. After the public route is verified, open the **private Control Panel link** printed there, including everything after `#`. It opens a separate dashboard at `127.0.0.1:18089`. The link grants access to both keys and session controls. Keep it private and avoid terminal logging. The current tab remembers the verified panel session across refreshes if session storage is enabled. For a new tab or after restarting Export URL, press **P** then Enter in the terminal and open the full private link again. Never expose this port publicly.
+Start Export URL in an interactive terminal. After the public route is verified, open the **private Control Panel link** printed there, including everything after `#`. It opens a separate dashboard at `127.0.0.1:8089`. The link grants access to both keys and session controls. Keep it private and avoid terminal logging. The current tab remembers the verified panel session across refreshes if session storage is enabled. For a new tab or after restarting Export URL, press **P** then Enter in the terminal and open the full private link again. Never expose this port publicly.
+
+**After updating**, restart Export URL, change the local Base URL in your client to `http://127.0.0.1:8088/v1` and open the new Control Panel link on port `8089`. Keep custom Basalt ports separate from both ports.
 
 **One Internet key for both URLs.** In Control Panel, click **Copy URL** on the desired row and paste it into the Base URL field in DeepSeek Harness. Keep the same **Internet key** and model ID when switching.
 
 | Panel row | When to use it |
 |---|---|
 | **Internet URL** | Remote access through Localhost.run. The URL may change. |
-| **Local API URL** | Use `http://127.0.0.1:18088/v1` on the Export URL host or over SSH. It remains available during tunnel reconnection while the gateway is running. |
+| **Local API URL** | Use `http://127.0.0.1:8088/v1` on the Export URL host or over SSH. It remains available during tunnel reconnection while the gateway is running. |
 
-The original Basalt server uses the **Admin key** on port `8080` by default. Stopping Export URL also stops port `18088`.
+The original Basalt server uses the **Admin key** on port `8080` by default. Stopping Export URL also stops port `8088`.
 
 **Windows to Ubuntu over SSH.** From Windows Terminal, forward the three loopback ports before starting Export URL on Ubuntu. Replace the host and folder as needed.
 
 ```sh
-ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:18089:127.0.0.1:18089 -L 127.0.0.1:18088:127.0.0.1:18088 -L 127.0.0.1:8080:127.0.0.1:8080 tuyenhm@HOST
+ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:8089:127.0.0.1:8089 -L 127.0.0.1:8088:127.0.0.1:8088 -L 127.0.0.1:8080:127.0.0.1:8080 tuyenhm@HOST
 cd ~/Downloads/basalt-qwen4-local-kit
 bash export_url.sh
 ```
 
-Open the printed link on Windows. The port 8080 forward is only for **Open UI**. Replace both occurrences of 8080 with the configured Basalt port. If that port is busy locally, omit the port 8080 forward and do not use Open UI. Confirm the destination before pasting an admin key. If Windows port 18088 is busy, use `-L 127.0.0.1:18090:127.0.0.1:18088` and enter `http://127.0.0.1:18090/v1` in your client.
+Open the printed link on Windows. The port 8080 forward is only for **Open UI**. Replace both occurrences of 8080 with the configured Basalt port. If that port is busy locally, omit the port 8080 forward and do not use Open UI. Confirm the destination before pasting an admin key. If Windows port 8088 is busy, use `-L 127.0.0.1:8090:127.0.0.1:8088` and enter `http://127.0.0.1:8090/v1` in your client.
 
 - Copy either URL, model ID and Internet key for a client. Use **Copy admin key** for **Direct API URL**, the LAN URLs printed by `[server] network`, and the original Basalt dashboard. The model list refreshes every ten seconds. Tunnel status reflects the verified connector session.
 - **Keep this Internet key across restarts** is off by default. Enabling it saves the current Internet key as plain text under `~/.basalt-share/<installation-id>/internet.key` in the server user's profile. Protect that directory. **Rotate Internet key** and terminal **R** also replace the saved key when enabled. Unchecking deletes the saved copy and keeps the current session active. Localhost.run URLs still change.
 - `BASALT_SHARE_KEY` takes precedence and disables panel key management. Remove it to resume the saved setting. **Stop sharing** closes the panel, tunnel and any server started by Export URL.
-- The panel uses the Local Kit gateway and authenticated `/v1/models`. It does not modify Basalt or its update process. The installer matrix above still applies. Ubuntu RTX 40 has no bundled profile. If port 18089 is busy, use the terminal shortcuts.
+- The panel uses the Local Kit gateway and authenticated `/v1/models`. It does not modify Basalt or its update process. The installer matrix above still applies. Ubuntu RTX 40 has no bundled profile. If port 8089 is busy, use the terminal shortcuts.
 
 ### Connect and stop
 
@@ -185,7 +187,7 @@ Set the OpenAI-compatible client's base URL to the displayed address including `
 
 - Use `bash export_url.sh status` or `Export-URL.bat status` to see the current URL. Replace `status` with `stop` to end sharing.
 - For automation, set `BASALT_SHARE_KEY` via a secret manager (32–128 random letters, digits or `_.~-`).
-- The launcher reads the local port and key from the installation. For custom servers use `BASALT_LOCAL_PORT` and `BASALT_LOCAL_KEY`. The server must reject anonymous requests. One gateway can listen on `127.0.0.1:18088` at a time.
+- The launcher reads the local port and key from the installation. For custom servers use `BASALT_LOCAL_PORT` and `BASALT_LOCAL_KEY`. The server must reject anonymous requests. One gateway can listen on `127.0.0.1:8088` at a time.
 - Only `GET /v1/models` and JSON `POST` requests to `/v1/chat/completions`, `/v1/messages` and `/v1/responses` are forwarded. Use `Authorization: Bearer <internet-key>` or `x-api-key`. Admin pages, logs and other routes are blocked. Use inline base64 images with a vision-capable server. Limit each body to 16 MiB, with up to two simultaneous requests and 60 requests per minute across the gateway.
 
 <a id="update"></a>

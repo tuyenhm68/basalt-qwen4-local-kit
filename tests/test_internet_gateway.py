@@ -57,9 +57,19 @@ http.server.HTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_fo
 
 
 class Shortcuts(unittest.TestCase):
+    def test_export_ports(self):
+        self.assertEqual(g.GATEWAY, "http://127.0.0.1:8088")
+        self.assertEqual(g.PANEL, "http://127.0.0.1:8089")
+        with patch.dict(os.environ, BASALT_LOCAL_KEY="test", BASALT_LOCAL_PORT="8080"):
+            self.assertEqual(g.local_settings()[0], 8080)
+            for port in ("8088", "8089"):
+                os.environ["BASALT_LOCAL_PORT"] = port
+                with self.assertRaisesRegex(RuntimeError, port):
+                    g.local_settings()
+
     def test_panel_link_only_in_terminal(self):
         gw = g.Gateway(None, 8080, "admin", "public")
-        gw.panel_link = "http://127.0.0.1:18089/#example"
+        gw.panel_link = "http://127.0.0.1:8089/#example"
         for interactive in (False, True):
             output = io.StringIO()
             with contextlib.redirect_stdout(output), patch.object(sys.stdin, "isatty", return_value=True), \
@@ -223,7 +233,7 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
             panel = TestServer(g.panel_app(self.gw, "sample"))
             await panel.start_server()
             self.addAsyncCleanup(panel.close)
-            headers = {"Host": "127.0.0.1:18089", "Origin": g.PANEL, "Authorization": "Bearer sample"}
+            headers = {"Host": "127.0.0.1:8089", "Origin": g.PANEL, "Authorization": "Bearer sample"}
             async def post(action, **changes):
                 return await self.client.post(panel.make_url("/panel/" + action), headers=headers | changes)
             for changes in (dict(Authorization=""), dict(Host="example.com"), dict(Origin="https://example.com")):
@@ -233,7 +243,7 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(response.status, (403, 404, 405))
             status = await (await post("status")).json()
             self.assertEqual(status["models"], ["test"])
-            self.assertEqual(status["local_url"], "http://127.0.0.1:18088/v1")
+            self.assertEqual(status["local_url"], "http://127.0.0.1:8088/v1")
             self.assertNotIn("private", str(status))
             self.assertNotIn(self.gw.key, str(status))
             self.assertEqual(await (await post("admin")).json(), "private")
@@ -330,7 +340,7 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(urls.empty())
         with tempfile.TemporaryDirectory() as tmp:
             args, env = g.tunnel_command("ssh", Path(tmp))
-            self.assertIn("80:127.0.0.1:18088", args)
+            self.assertIn("80:127.0.0.1:8088", args)
             self.assertIn("StrictHostKeyChecking=yes", args)
             self.assertIn("IdentityFile=none", args)
             self.assertNotIn("BASALT_LOCAL_KEY", env)
@@ -356,7 +366,7 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
             panel = TestServer(g.panel_app(gateway, "sample"))
             await panel.start_server()
             self.addAsyncCleanup(panel.close)
-            headers = {"Host": "127.0.0.1:18089", "Origin": g.PANEL, "Authorization": "Bearer sample"}
+            headers = {"Host": "127.0.0.1:8089", "Origin": g.PANEL, "Authorization": "Bearer sample"}
             async def post(action):
                 async with self.client.post(panel.make_url("/panel/" + action), headers=headers) as r:
                     return await r.json()
@@ -464,7 +474,7 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
                     patch.object(g.asyncio, "create_subprocess_exec", return_value=proc) as spawn, \
                     patch.object(sys.stdin, "isatty", return_value=False):
                 await asyncio.wait_for(g.tunnel(self.gw, Path("ssh")), 5)
-            self.assertIn("80:127.0.0.1:18088", spawn.call_args.args)
+            self.assertIn("80:127.0.0.1:8088", spawn.call_args.args)
             proc.terminate.assert_called_once()
             self.assertFalse((state / "status").exists())
 

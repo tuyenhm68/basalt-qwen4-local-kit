@@ -26,7 +26,8 @@ import time
 ROOT = Path(__file__).resolve().parent
 CACHE = Path.home() / ".basalt-share"
 STATE = CACHE / hashlib.sha256(os.fsencode(ROOT)).hexdigest()[:20]
-GATEWAY_PORT = 18088
+GATEWAY_PORT = 8088
+PANEL_PORT = 8089
 GATEWAY = f"http://127.0.0.1:{GATEWAY_PORT}"
 ROUTES = {"/v1/models": "GET", "/v1/chat/completions": "POST",
           "/v1/messages": "POST", "/v1/responses": "POST"}
@@ -66,8 +67,10 @@ def local_settings():
                 break
     key = os.getenv("BASALT_LOCAL_KEY") or settings.get("MY_API_KEY", "")
     port = int(os.getenv("BASALT_LOCAL_PORT") or settings.get("PORT", "8080"))
-    if not key or key == "CHANGE-ME-BEFORE-LAN-USE" or not 0 < port < 65536 or port == GATEWAY_PORT:
-        raise RuntimeError("Kiem tra API key va cong Basalt. Khong dung key mau hoac cong 18088.")
+    if not key or key == "CHANGE-ME-BEFORE-LAN-USE" or not 0 < port < 65536:
+        raise RuntimeError("Kiem tra API key va cong Basalt. Khong dung key mau.")
+    if port in (GATEWAY_PORT, PANEL_PORT):
+        raise RuntimeError(f"Cong {port} danh cho Export URL. Hay doi cong Basalt, vi du 8080.")
     return port, key
 
 
@@ -573,7 +576,7 @@ def show_connection(url):
     print("\n".join(lines), flush=True)
 
 
-PANEL = "http://127.0.0.1:18089"
+PANEL = f"http://127.0.0.1:{PANEL_PORT}"
 
 
 def saved_key():
@@ -681,10 +684,10 @@ async def control_panel(gateway):
             try:
                 runner = web.AppRunner(panel_app(gateway, token), access_log=None, shutdown_timeout=1)
                 await runner.setup()
-                await web.TCPSite(runner, "127.0.0.1", 18089).start()
+                await web.TCPSite(runner, "127.0.0.1", PANEL_PORT).start()
                 gateway.panel_link = PANEL + "/#" + token
             except (OSError, UnicodeError):
-                print("Control Panel khong kha dung. Kiem tra control_panel.html va cong 18089.")
+                print(f"Control Panel khong kha dung. Kiem tra control_panel.html va cong {PANEL_PORT}.")
         yield
     finally:
         if runner:
@@ -888,5 +891,5 @@ if __name__ == "__main__":
     except (ValueError, EOFError, OSError, subprocess.SubprocessError, ImportError,
             http.client.HTTPException, RuntimeError) as exc:
         print(str(exc) if isinstance(exc, RuntimeError) or type(exc) is ValueError else
-              f"Loi {type(exc).__name__}. Kiem tra Basalt, mang va cong 18088.", file=sys.stderr)
+              f"Loi {type(exc).__name__}. Kiem tra Basalt, mang va cong {GATEWAY_PORT}.", file=sys.stderr)
         sys.exit(1)

@@ -64,11 +64,11 @@ config="$root/.basalt-config"
 cp "$config" "$tmp/original"
 run_install
 cmp "$config" "$tmp/original"
-printf 'MY_API_KEY=CHANGE-ME-BEFORE-LAN-USE\nPORT=8088\nMAX_CONTEXT=65536\n# local\n' > "$config"
+printf 'MY_API_KEY=CHANGE-ME-BEFORE-LAN-USE\nPORT=8087\nMAX_CONTEXT=65536\n# local\n' > "$config"
 run_install
 (
     source "$config"
-    [[ $MY_API_KEY =~ ^[0-9a-f]{32}$ && $PORT == 8088 && $MAX_CONTEXT == 65536 ]]
+    [[ $MY_API_KEY =~ ^[0-9a-f]{32}$ && $PORT == 8087 && $MAX_CONTEXT == 65536 ]]
 )
 grep -q '^# local$' "$config"
 PORT=8090 API_KEY='example key' run_install
