@@ -8,7 +8,7 @@ export HOME="$tmp/test home"
 root="$tmp/repo with spaces"
 mkdir -p "$HOME" "$root"
 cp -R "$repo/ubuntu" "$repo/kit" "$repo/start.sh" "$root/"
-printf 'import sys\nprint(sys.argv[2])\n' > "$root/kit/basalt_update.py"
+printf 'import sys\nsys.exit(1)\n' > "$root/kit/basalt_update.py"
 mkdir -p "$root"/{.venv/bin,bin,serve,models}
 unset API_KEY MY_API_KEY MAX_CONTEXT PORT PLE_IO
 export SKIP_MODEL_DOWNLOAD=1
@@ -39,32 +39,23 @@ cd "$tmp"
 run_install() {
     bash "$root/start.sh" install </dev/null >/dev/null
 }
-bash "$root/start.sh" </dev/null >/dev/null
-bash "$root/start.sh" <<<0 >/dev/null
-[[ $(bash "$root/start.sh" version) == "$root" ]]
-[[ ! -e "$HOME/basalt" && ! -e "$tmp/.basalt-config" ]]
-printf 'import sys\nprint(sys.argv[1])\n' > "$root/kit/internet_gateway.py"
-for pair in 2:localhost 3:status 4:stop 5:check; do
-    [[ $(bash "$root/start.sh" <<<"${pair%:*}" | tail -1) == "${pair#*:}" ]]
-done
-legacy="$HOME/legacy install"
-mkdir -p "$legacy"
-ln -s "$root/.venv" "$legacy/.venv"
 printf x > "$root/models/local.basalt"
+[[ $(bash "$root/start.sh" </dev/null) == *"$root/models/local.basalt"* ]]
+[[ $(bash "$root/start.sh" </dev/null) == *"$root/models/local.basalt"* ]]
+if bash "$root/start.sh" export 2>/dev/null; then exit 1; fi
+[[ ! -e "$HOME/basalt" && ! -e "$tmp/.basalt-config" ]]
 nvidia-smi() { echo 12.0; }
 [[ ! -e "$root/start_qwen4.sh" && ! -e "$root/ask.sh" ]]
 [[ $(bash "$root/start.sh" start) == *"$root/models/local.basalt"* ]]
 for dir in "$root/kit" "$root/ubuntu"; do
-    [[ $(bash "$dir/update_basalt_ubuntu.sh" --check-only) == "$root" ]]
-    [[ $(bash "$dir/update_basalt_ubuntu.sh" "$legacy" --check-only) == "$legacy" ]]
     [[ $(bash "$dir/start_qwen4.sh") == *"$root/models/local.basalt"* ]]
     [[ $(bash "$dir/download_model.sh") == *"$root/models/local.basalt"* ]]
 done
 mv "$root/models/local.basalt" "$tmp/local.basalt"
 nvidia-smi() { echo 'RTX 5050, 8192, 12.0, 590.00'; }
-echo 'PASS repo default, launcher, download and explicit updater path'
+echo 'PASS repo default, direct startup and download'
 config="$root/.basalt-config"
-[[ $(stat -c %a "$config") == 600 && -x "$root/kit/start_qwen4.sh" && -x "$root/kit/ask.sh" ]]
+[[ $(stat -c %a "$config") == 600 && -x "$root/kit/start_qwen4.sh" && ! -e "$root/kit/ask.sh" ]]
 (
     source "$config"
     [[ $MY_API_KEY =~ ^[0-9a-f]{32}$ && $PORT == 8080 && $MAX_CONTEXT == 32768 ]]

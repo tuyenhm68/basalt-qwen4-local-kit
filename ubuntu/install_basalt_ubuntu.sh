@@ -187,14 +187,12 @@ cuda_library_path
 
 echo "[5/6] Cai script khoi dong..."
 mkdir -p "$INSTALL_DIR/kit"
-for file in download_model.sh python-env.sh ask.sh start_qwen4.sh update_basalt_ubuntu.sh; do
+for file in download_model.sh python-env.sh start_qwen4.sh; do
     install -m 755 "$SCRIPT_DIR/$file" "$INSTALL_DIR/kit/$file"
 done
-for file in start.sh kit/internet_gateway.py kit/control_panel.html kit/basalt_update.py; do
-    if [[ -f "$SCRIPT_DIR/../$file" && ! "$SCRIPT_DIR/../$file" -ef "$INSTALL_DIR/$file" ]]; then
-        install -m 755 "$SCRIPT_DIR/../$file" "$INSTALL_DIR/$file"
-    fi
-done
+if [[ ! "$SCRIPT_DIR/../start.sh" -ef "$INSTALL_DIR/start.sh" ]]; then
+    install -m 755 "$SCRIPT_DIR/../start.sh" "$INSTALL_DIR/start.sh"
+fi
 umask 077
 config="$INSTALL_DIR/.basalt-config"
 # Preserve local settings without executing an existing shell config.
@@ -233,4 +231,4 @@ else
     echo "Da bo qua tai model. Dat file .basalt vao $INSTALL_DIR/models truoc khi chay."
 fi
 echo "Da cai Basalt vao $INSTALL_DIR. Khoi dong bang lenh"
-printf '  bash %q start\n' "$INSTALL_DIR/start.sh"
+printf '  bash %q\n' "$INSTALL_DIR/start.sh"

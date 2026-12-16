@@ -374,15 +374,6 @@ set "MAX_CONTEXT=$MaxContext"
 set "PLE_IO=$PleIoMode"
 
 cd /d "%BASALT_ROOT%" || exit /b 1
-set "UPDATE_CORE=%BASALT_ROOT%\kit\basalt_update.py"
-if exist "%UPDATE_CORE%" (
-    "%BASALT_PYTHON%" -B "%UPDATE_CORE%" --install-dir "%BASALT_ROOT%" --startup
-    if errorlevel 1 (
-        echo [LOI] Cap nhat that bai. Kiem tra thong bao truoc khi khoi dong lai.
-        pause
-        exit /b 1
-    )
-)
 cd /d "%BASALT_ROOT%\bin"
 
 set "MODEL_FILE="
@@ -418,23 +409,18 @@ pause
 "@
 [System.IO.File]::WriteAllText($StartBatPath, ($BatContent -replace "`r?`n", "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
 
-# Keep installed helpers inside kit.
-foreach ($name in 'start.bat','kit\internet_gateway.py','kit\control_panel.html','kit\basalt_update.py','windows\ask.bat','windows\Update-Basalt-Windows.ps1') {
-    $src = Join-Path $PSScriptRoot "..\$name"
-    $dst = Join-Path $InstallDir ($name -replace '^windows\\','kit\')
-    if ((Test-Path -LiteralPath $src) -and [IO.Path]::GetFullPath($src) -ne [IO.Path]::GetFullPath($dst)) {
-        Copy-Item -LiteralPath $src -Destination $dst -Force
-    }
+$src = Join-Path $PSScriptRoot '..\start.bat'
+$dst = Join-Path $InstallDir 'start.bat'
+if ((Test-Path -LiteralPath $src) -and [IO.Path]::GetFullPath($src) -ne [IO.Path]::GetFullPath($dst)) {
+    Copy-Item -LiteralPath $src -Destination $dst -Force
 }
 
 Write-Host "[6/7] Kiem tra model Qwen4..."
 if (!$SkipModelDownload) {
     Receive-BasaltModel $ModelDir $Pack $ModelUrl $ModelSize $ModelHash
 }
-Write-Host "[7/7] Strata Auto Sync Context"
-if ($SkipStrataIntegration) {
-    Write-Host "Bo qua tich hop Strata. Giu nguyen cac loi tat hien co."
-} else {
+Write-Host "[7/7] Hoan tat cau hinh"
+if (!$SkipStrataIntegration) {
     try {
         foreach ($File in 'Start-Strata.ps1','Install-StrataLauncher.ps1') {
             $Source = Join-Path $PSScriptRoot $File
@@ -458,6 +444,5 @@ if ($OpenFirewall) {
 Write-Host "`n==========================================================" -ForegroundColor Green
 Write-Host " HOAN TAT CAI DAT TAI: $InstallDir" -ForegroundColor Green
 if ($SkipModelDownload) { Write-Host "Da bo qua tai. Dat model vao $ModelDir truoc khi chay." }
-Write-Host " 1. Click dup start.bat va chon 1 de chay Server" -ForegroundColor White
-Write-Host " 2. Test tu CLI: .\start.bat ask `"xin chao`"" -ForegroundColor White
+Write-Host "Chay start.bat de khoi dong Basalt." -ForegroundColor White
 Write-Host "==========================================================" -ForegroundColor Green

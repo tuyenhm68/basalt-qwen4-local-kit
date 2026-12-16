@@ -19,15 +19,10 @@ PORT="${PORT:-8080}"
 MAX_CONTEXT="${MAX_CONTEXT:-32768}"
 PLE_IO="${PLE_IO:-ram}"
 
-core="$BASALT_ROOT/kit/basalt_update.py"
-if [[ -f "$core" ]]; then
-    "$PY_BIN" -B "$core" --install-dir "$BASALT_ROOT" --startup
-fi
-
 MODEL_FILE=$(find "$BASALT_ROOT/models" -maxdepth 2 -type f -size +0c -name "*.basalt" -print -quit)
 if [ -z "$MODEL_FILE" ]; then
     echo "[LOI] Khong tim thay file .basalt nao trong $BASALT_ROOT/models!"
-    printf '  bash %q %q\n' "$BASALT_ROOT/download_model.sh" "$BASALT_ROOT"
+    printf '  bash %q install\n' "$BASALT_ROOT/start.sh"
     exit 1
 fi
 
