@@ -290,7 +290,7 @@ if (-not ($EnvList | Where-Object { (Split-Path $_ -Leaf) -eq $CondaEnvName })) 
     Write-Host "Tao moi truong $CondaEnvName voi Python 3.12 va pip tu conda-forge..."
     Invoke-CondaChecked create -n $CondaEnvName --override-channels --channel conda-forge python=3.12 pip -y
 }
-$Python = (Invoke-CondaChecked run -n $CondaEnvName python -c "import sys; print(sys.executable)" | Out-String).Trim()
+$Python = & $CondaHelper -EnvName $CondaEnvName
 function Invoke-EnvPython {
     & $Python @args
     if ($LASTEXITCODE -ne 0) { throw "Python that bai ($LASTEXITCODE)." }

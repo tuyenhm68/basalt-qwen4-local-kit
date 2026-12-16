@@ -20,8 +20,24 @@ function Find-CondaCommand {
 }
 $conda = Find-CondaCommand
 if (!$EnvName) { return $conda }
-$python = (& $conda run -n $EnvName python -c "import sys; print(sys.executable)" | Out-String).Trim()
-if ($LASTEXITCODE -ne 0 -or !$python -or !(Test-Path -LiteralPath $python -PathType Leaf)) {
-    throw "Khong tim thay Python trong moi truong Conda '$EnvName'."
+# Resolve Python in Conda search order without creating a temporary batch file.
+$info = & $conda info --json | Out-String
+if ($LASTEXITCODE -ne 0) { throw 'Khong doc duoc cau hinh Conda.' }
+$info = $info | ConvertFrom-Json
+if ($EnvName -eq 'base') {
+    $prefix = $info.root_prefix
+} else {
+    $prefix = $null
+    foreach ($dir in $info.envs_dirs) {
+        $candidate = Join-Path $dir $EnvName
+        if (Test-Path -LiteralPath $candidate -PathType Container) {
+            $prefix = $candidate
+            break
+        }
+    }
 }
-$python
+if ($prefix) {
+    $python = Join-Path $prefix 'python.exe'
+    if (Test-Path -LiteralPath $python -PathType Leaf) { return $python }
+}
+throw "Khong tim thay Python trong moi truong Conda '$EnvName'."

@@ -26,11 +26,19 @@ with tempfile.TemporaryDirectory(prefix='Basalt conda ') as folder:
     exe.touch()
     assert run(helper) == str(exe)
     fake = root / 'conda.bat'
-    fake.write_text('@echo off\nif "%1"=="init" echo %*>>"%~dp0calls.txt"\n'
-                    'if "%1"=="run" echo %~dp0python.exe\nexit /b 0\n')
+    prefix = root / 'custom envs' / 'basalt'
+    prefix.mkdir(parents=True)
+    (prefix / 'python.exe').touch()
     (root / 'python.exe').touch()
+    fake.write_text('@echo off\nif "%1"=="init" echo %*>>"%~dp0calls.txt"\n'
+                    'if "%1"=="run" exit /b 1\n'
+                    'if "%1"=="info" echo {"root_prefix":"' + root.as_posix() +
+                    '","envs_dirs":["' + root.as_posix() + '/empty","' +
+                    prefix.parent.as_posix() + '"]}\nexit /b 0\n')
     env['CONDA_EXE'] = str(fake)
     assert run(helper) == str(fake)
+    assert Path(run(helper, '-EnvName', 'basalt')) == prefix / 'python.exe'
+    assert Path(run(helper, '-EnvName', 'base')) == root / 'python.exe'
     installer = (source / 'Install-Basalt-Windows.ps1').read_text(encoding='utf8')
     # Run only the initialization block with a stub, never the installation.
     block = installer[installer.index('$CondaHelper ='):installer.index('$EnvList =')]
@@ -46,7 +54,7 @@ with tempfile.TemporaryDirectory(prefix='Basalt conda ') as folder:
     run(test)  # a failed profile update must not block installation
     fake.write_bytes(original)
     # Capture the actual create command without contacting any channel.
-    block = installer[installer.index('$EnvList ='):installer.index('$Python = (Invoke-CondaChecked run')]
+    block = installer[installer.index('$EnvList ='):installer.index('$Python = & $CondaHelper -EnvName')]
     test.write_text("""param([switch]$Existing)
 $CondaEnvName = 'test-env'
 function Invoke-CondaChecked {
@@ -72,5 +80,5 @@ function Invoke-CondaChecked {
         block = template[template.index('set "BASALT_CONDA_ENV='):template.index('if not defined BASALT_PYTHON')]
         batch.write_text('@echo off\n' + block.replace('$CondaEnvName','basalt') + 'echo %BASALT_PYTHON%\n')
         out = subprocess.check_output(['cmd.exe', '/d', '/c', 'check.bat'], env=env, cwd=root, text=True, timeout=25)
-        assert out.strip() == str(root / 'python.exe'), out
+        assert Path(out.strip()) == prefix / 'python.exe', out
     print('PASS Conda discovery, init, opt-out and both launcher templates')
