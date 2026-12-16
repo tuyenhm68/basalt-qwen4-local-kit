@@ -149,17 +149,26 @@ Nếu SSH mất kết nối (kể cả mã 255), launcher thử lại sau 2, 5, 
 
 Khởi động Export URL trong terminal tương tác. Sau khi xác minh đường dẫn công khai, mở **liên kết Control Panel riêng tư** in trong terminal, bao gồm cả phần sau dấu `#`. Giao diện riêng chạy tại `127.0.0.1:18089`. Ai có liên kết và truy cập được cổng này có thể lấy cả hai khóa và điều khiển phiên. Giữ kín liên kết, tránh ghi log terminal và mở lại liên kết đầy đủ sau khi tải lại trang. Không công khai cổng này.
 
-**SSH từ Windows vào Ubuntu.** Mở Windows Terminal và chuyển tiếp hai cổng trước khi chạy Export URL trên Ubuntu. Thay HOST và đường dẫn theo máy của bạn.
+**Dùng chung khóa Internet.** Trong Control Panel, nhấn **Copy URL** ở dòng phù hợp rồi dán vào Base URL của DeepSeek Harness. Giữ nguyên **Internet key** và Model ID khi đổi URL.
+
+| Dòng trong panel | Khi nào dùng |
+|---|---|
+| **Internet URL** | Truy cập từ xa qua Localhost.run. URL có thể thay đổi. |
+| **Local API URL** | Dùng `http://127.0.0.1:18088/v1` trên máy chạy Export URL hoặc qua SSH. Địa chỉ này vẫn hoạt động trong lúc tunnel kết nối lại, miễn là gateway đang chạy. |
+
+Cổng `8080` mặc định thuộc Basalt gốc và dùng **Admin key**. Khi dừng Export URL, cổng `18088` cũng dừng.
+
+**SSH từ Windows vào Ubuntu.** Mở Windows Terminal và chuyển tiếp ba cổng trước khi chạy Export URL trên Ubuntu. Thay HOST và đường dẫn theo máy của bạn.
 
 ```sh
-ssh -L 127.0.0.1:18089:127.0.0.1:18089 -L 127.0.0.1:8080:127.0.0.1:8080 tuyenhm@HOST
+ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:18089:127.0.0.1:18089 -L 127.0.0.1:18088:127.0.0.1:18088 -L 127.0.0.1:8080:127.0.0.1:8080 tuyenhm@HOST
 cd ~/Downloads/basalt-qwen4-local-kit
 bash export_url.sh
 ```
 
-Mở liên kết vừa in trên trình duyệt Windows. Cổng thứ hai chỉ dùng cho **Open UI**. Thay cả hai số 8080 bằng cổng Basalt đã cấu hình. Nếu cổng đó đang bận trên Windows, bỏ phần chuyển tiếp thứ hai và tránh dùng Open UI. Kiểm tra đúng máy đích trước khi dán khóa quản trị.
+Mở liên kết vừa in trên trình duyệt Windows. Cổng 8080 chỉ dùng cho **Open UI**. Thay cả hai số 8080 bằng cổng Basalt đã cấu hình. Nếu cổng đó đang bận trên Windows, bỏ phần chuyển tiếp cổng 8080 và tránh dùng Open UI. Kiểm tra đúng máy đích trước khi dán khóa quản trị. Nếu cổng 18088 trên Windows đang bận, dùng `-L 127.0.0.1:18090:127.0.0.1:18088` và nhập `http://127.0.0.1:18090/v1` trong ứng dụng.
 
-- Sao chép URL công khai, Model ID và khóa Internet cho ứng dụng khách. Chỉ dùng **Copy admin key** cho giao diện Basalt nội bộ. Danh sách model cập nhật mỗi 10 giây. Trạng thái tunnel dựa trên phiên kết nối đã xác minh.
+- Sao chép một trong hai URL, Model ID và khóa Internet cho ứng dụng khách. Chỉ dùng **Copy admin key** cho giao diện Basalt nội bộ. Danh sách model cập nhật mỗi 10 giây. Trạng thái tunnel dựa trên phiên kết nối đã xác minh.
 - **Keep this Internet key across restarts** mặc định tắt. Khi bật, khóa Internet hiện tại được lưu dạng văn bản thuần tại `~/.basalt-share/<installation-id>/internet.key` trong hồ sơ người dùng trên máy chủ. Hãy bảo vệ thư mục này. **Rotate Internet key** và phím **R** cập nhật cả bản đã lưu. Bỏ chọn để xóa bản đã lưu, khóa hiện tại vẫn dùng được đến hết phiên. URL Localhost.run vẫn thay đổi mỗi lần chạy.
 - `BASALT_SHARE_KEY` được ưu tiên và vô hiệu hóa quản lý khóa trên panel. Bỏ biến này để dùng lại thiết lập đã lưu. **Stop sharing** đóng panel, tunnel và server do Export URL khởi động.
 - Panel dùng gateway của Local Kit và `/v1/models` có xác thực, giữ nguyên mã nguồn và cơ chế cập nhật Basalt. Bảng GPU phía trên vẫn áp dụng. Bộ cài Ubuntu chưa có cấu hình RTX 40. Nếu cổng 18089 bận, các phím tắt terminal vẫn hoạt động.

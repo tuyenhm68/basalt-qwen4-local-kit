@@ -149,17 +149,26 @@ If SSH disconnects (including exit 255), the launcher retries after 2, 5, 10, 20
 
 Start Export URL in an interactive terminal. After the public route is verified, open the **private Control Panel link** printed there, including everything after `#`. It opens a separate dashboard at `127.0.0.1:18089`. The link grants access to both keys and session controls. Keep it private, avoid terminal logging and reopen the full link after a browser refresh. Never expose this port publicly.
 
-**Windows to Ubuntu over SSH.** From Windows Terminal, forward both loopback ports before starting Export URL on Ubuntu. Replace the host and folder as needed.
+**One Internet key for both URLs.** In Control Panel, click **Copy URL** on the desired row and paste it into the Base URL field in DeepSeek Harness. Keep the same **Internet key** and model ID when switching.
+
+| Panel row | When to use it |
+|---|---|
+| **Internet URL** | Remote access through Localhost.run. The URL may change. |
+| **Local API URL** | Use `http://127.0.0.1:18088/v1` on the Export URL host or over SSH. It remains available during tunnel reconnection while the gateway is running. |
+
+The original Basalt server uses the **Admin key** on port `8080` by default. Stopping Export URL also stops port `18088`.
+
+**Windows to Ubuntu over SSH.** From Windows Terminal, forward the three loopback ports before starting Export URL on Ubuntu. Replace the host and folder as needed.
 
 ```sh
-ssh -L 127.0.0.1:18089:127.0.0.1:18089 -L 127.0.0.1:8080:127.0.0.1:8080 tuyenhm@HOST
+ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:18089:127.0.0.1:18089 -L 127.0.0.1:18088:127.0.0.1:18088 -L 127.0.0.1:8080:127.0.0.1:8080 tuyenhm@HOST
 cd ~/Downloads/basalt-qwen4-local-kit
 bash export_url.sh
 ```
 
-Open the printed link on Windows. The second forward is only for **Open UI**. Replace both occurrences of 8080 with the configured Basalt port. If that port is busy locally, omit the second forward and do not use Open UI. Confirm the destination before pasting an admin key.
+Open the printed link on Windows. The port 8080 forward is only for **Open UI**. Replace both occurrences of 8080 with the configured Basalt port. If that port is busy locally, omit the port 8080 forward and do not use Open UI. Confirm the destination before pasting an admin key. If Windows port 18088 is busy, use `-L 127.0.0.1:18090:127.0.0.1:18088` and enter `http://127.0.0.1:18090/v1` in your client.
 
-- Copy the public URL, model ID and Internet key for a client. Use **Copy admin key** only for the original local Basalt dashboard. The model list refreshes every ten seconds. Tunnel status reflects the verified connector session.
+- Copy either URL, model ID and Internet key for a client. Use **Copy admin key** only for the original local Basalt dashboard. The model list refreshes every ten seconds. Tunnel status reflects the verified connector session.
 - **Keep this Internet key across restarts** is off by default. Enabling it saves the current Internet key as plain text under `~/.basalt-share/<installation-id>/internet.key` in the server user's profile. Protect that directory. **Rotate Internet key** and terminal **R** also replace the saved key when enabled. Unchecking deletes the saved copy and keeps the current session active. Localhost.run URLs still change.
 - `BASALT_SHARE_KEY` takes precedence and disables panel key management. Remove it to resume the saved setting. **Stop sharing** closes the panel, tunnel and any server started by Export URL.
 - The panel uses the Local Kit gateway and authenticated `/v1/models`. It does not modify Basalt or its update process. The installer matrix above still applies. Ubuntu RTX 40 has no bundled profile. If port 18089 is busy, use the terminal shortcuts.

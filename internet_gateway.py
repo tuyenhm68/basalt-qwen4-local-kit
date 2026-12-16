@@ -26,7 +26,8 @@ import time
 ROOT = Path(__file__).resolve().parent
 CACHE = Path.home() / ".basalt-share"
 STATE = CACHE / hashlib.sha256(os.fsencode(ROOT)).hexdigest()[:20]
-GATEWAY = "http://127.0.0.1:18088"
+GATEWAY_PORT = 18088
+GATEWAY = f"http://127.0.0.1:{GATEWAY_PORT}"
 ROUTES = {"/v1/models": "GET", "/v1/chat/completions": "POST",
           "/v1/messages": "POST", "/v1/responses": "POST"}
 MAX_BODY = 16 * 1024 * 1024
@@ -65,7 +66,7 @@ def local_settings():
                 break
     key = os.getenv("BASALT_LOCAL_KEY") or settings.get("MY_API_KEY", "")
     port = int(os.getenv("BASALT_LOCAL_PORT") or settings.get("PORT", "8080"))
-    if not key or key == "CHANGE-ME-BEFORE-LAN-USE" or not 0 < port < 65536 or port == 18088:
+    if not key or key == "CHANGE-ME-BEFORE-LAN-USE" or not 0 < port < 65536 or port == GATEWAY_PORT:
         raise RuntimeError("Kiem tra API key va cong Basalt. Khong dung key mau hoac cong 18088.")
     return port, key
 
@@ -203,6 +204,7 @@ class Gateway:
         self.stop_requested = False
         self.controls = asyncio.Queue()
         self.reading_controls = False
+        self.last_announced_url = None
         self.public_url = ""
         self.reconnecting = False
         self.probe = secrets.token_hex(16)
@@ -337,7 +339,7 @@ def tunnel_command(binary, directory):
             "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3", "-o", "ExitOnForwardFailure=yes",
             "-o", "StrictHostKeyChecking=yes", "-o", "GlobalKnownHostsFile=none",
             "-o", f'UserKnownHostsFile="{hosts.as_posix()}"', "-o", "HostKeyAlgorithms=ssh-ed25519",
-            "-R", "80:127.0.0.1:18088", "nokey@localhost.run"], env
+            "-R", f"80:127.0.0.1:{GATEWAY_PORT}", "nokey@localhost.run"], env
 
 
 async def read_connector(proc, urls):
@@ -516,6 +518,19 @@ def handle_shortcut(action, gateway, url):
                 print("Khong tim thay IPv4 LAN. Kiem tra ipconfig hoac ip addr.", flush=True)
 
 
+def announce_connection(gateway, url):
+    if gateway.last_announced_url is None:
+        if getattr(gateway, "panel_link", ""):
+            print("Control Panel (rieng tu):", gateway.panel_link, flush=True)
+        print("Local API URL:", GATEWAY + "/v1")
+        show_connection(url)
+    elif gateway.last_announced_url != url:
+        print("New Internet URL (URL Internet moi):", url, flush=True)
+    elif gateway.reconnecting:
+        print("Reconnected (Da ket noi lai).", flush=True)
+    gateway.last_announced_url = url
+
+
 def show_connection(url):
     rows = (
         ("Enter", "Sao chep Internet API key", "Copy Internet API key"),
@@ -637,7 +652,8 @@ def panel_app(gateway, token):
                               if isinstance(item, dict) and isinstance(item.get("id"), str)]
         except (ClientError, TimeoutError, ValueError, TypeError, AttributeError):
             pass
-        return reply(dict(models=models, url=gateway.public_url, reconnecting=gateway.reconnecting,
+        return reply(dict(models=models, url=gateway.public_url, local_url=GATEWAY + "/v1",
+                          reconnecting=gateway.reconnecting,
                           admin=gateway.origin, external=external, saved=not external and bool(saved_key())))
 
     app.router.add_get("/", dispatch, allow_head=False)
@@ -679,7 +695,7 @@ async def serve(port, key, share_key, binary):
                                shutdown_timeout=2, keepalive_timeout=10)
         await runner.setup()
         try:
-            await web.TCPSite(runner, "127.0.0.1", 18088).start()
+            await web.TCPSite(runner, "127.0.0.1", GATEWAY_PORT).start()
             async with control_panel(gateway):
                 await tunnel(gateway, binary)
         finally:
@@ -760,8 +776,6 @@ async def run_connector(gateway, binary, stop, status):
             while not urls.empty():
                 candidate = urls.get_nowait() + "/v1"
                 if candidate != url:
-                    if ready:
-                        print("Localhost.run da doi URL. Cap nhat Base URL trong ung dung sau khi xac minh.", flush=True)
                     url = candidate
                     gateway.public_url = ""
                     ready = False
@@ -774,14 +788,10 @@ async def run_connector(gateway, binary, stop, status):
                     ready = True
                     if connected_at is None:
                         connected_at = loop.time()
-                    if gateway.reconnecting:
-                        print("Da ket noi lai. Kiem tra Base URL moi trong Control Panel.", flush=True)
-                    gateway.reconnecting = False
                     gateway.public_url = url
                     status.write_text(url)
-                    if getattr(gateway, "panel_link", ""):
-                        print("Control Panel (rieng tu):", gateway.panel_link, flush=True)
-                    show_connection(url)
+                    announce_connection(gateway, url)
+                    gateway.reconnecting = False
                     if sys.stdin.isatty() and not gateway.reading_controls:
                         gateway.reading_controls = True
                         threading.Thread(target=read_controls, args=(controls, loop), daemon=True).start()

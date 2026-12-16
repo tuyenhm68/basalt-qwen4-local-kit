@@ -17,7 +17,7 @@ if __name__ == "__main__":
     g.CACHE.mkdir(mode=0o700, exist_ok=True)
     g.dependencies()
 from aiohttp import ClientSession, web
-from aiohttp.test_utils import TestServer
+from aiohttp.test_utils import TestServer, unused_port
 
 
 @unittest.skipUnless(os.name == "nt", "Windows batch launcher")
@@ -223,12 +223,16 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(response.status, (403, 404, 405))
             status = await (await post("status")).json()
             self.assertEqual(status["models"], ["test"])
+            self.assertEqual(status["local_url"], "http://127.0.0.1:18088/v1")
             self.assertNotIn("private", str(status))
             self.assertNotIn(self.gw.key, str(status))
             self.assertEqual(await (await post("admin")).json(), "private")
             self.assertEqual(await (await post("url")).json(), self.gw.public_url)
             self.gw.public_url = ""
             self.assertEqual(await (await post("url")).json(), "")
+            self.gw.reconnecting = True
+            retry = await (await post("status")).json()
+            self.assertEqual(retry["local_url"], status["local_url"])
             original = await (await post("key")).json()
             self.assertFalse(g.saved_key())
             self.assertEqual((await post("save")).status, 200)
@@ -337,12 +341,35 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(await g.verify_route("https://test.invalid/v1", "demo"))
 
     async def test_real_listener(self):
+        port = unused_port()
         async def local_only(gateway, binary):
-            async with self.client.get(g.GATEWAY + "/v1/models", headers=self.auth) as response:
-                self.assertEqual(response.status, 200)
-                self.assertEqual((await response.json())["data"][0]["id"], "test")
-        with patch.object(g, "tunnel", local_only):
+            panel = TestServer(g.panel_app(gateway, "sample"))
+            await panel.start_server()
+            self.addAsyncCleanup(panel.close)
+            headers = {"Host": "127.0.0.1:18089", "Origin": g.PANEL, "Authorization": "Bearer sample"}
+            async def post(action):
+                async with self.client.post(panel.make_url("/panel/" + action), headers=headers) as r:
+                    return await r.json()
+            url = (await post("status"))["local_url"] + "/models"
+            for action, expected in (("key", 200), ("admin", 401)):
+                key = await post(action)
+                async with self.client.get(url, headers={"Authorization": "Bearer " + key}) as response:
+                    self.assertEqual(response.status, expected)
+                    if expected == 200:
+                        self.assertEqual((await response.json())["data"][0]["id"], "test")
+        with patch.object(g, "tunnel", local_only), patch.object(g, "GATEWAY_PORT", port), \
+                patch.object(g, "GATEWAY", f"http://127.0.0.1:{port}"), patch.object(sys.stdin, "isatty", return_value=False):
             await g.serve(self.server.port, "private", self.gw.key, None)
+
+    async def test_announce_once(self):
+        self.gw.panel_link = "private-panel-link"
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            g.announce_connection(self.gw, "first-url")
+            g.announce_connection(self.gw, "second-url")
+            self.gw.reconnecting = True
+            g.announce_connection(self.gw, "third-url")
+        for item in ("private-panel-link", "Key (Phim)", "Local API URL", "first-url", "second-url", "third-url"):
+            self.assertEqual(out.getvalue().count(item), 1, item)
 
     async def test_reconnect_after_255(self):
         from unittest.mock import Mock
@@ -359,7 +386,7 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(g, "STATE", Path(tmp)), \
                 patch.object(g, "RECONNECT_DELAYS", (0.01,)), patch.object(sys.stdin, "isatty", return_value=False):
             seen = []
-            def ready(url):
+            def ready(gateway, url):
                 self.assertEqual(self.gw.public_url, url)
                 self.assertEqual(self.gw.key, key)
                 seen.append(url)
@@ -374,7 +401,7 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
                 return True
 
             with patch.object(g.asyncio, "create_subprocess_exec", side_effect=[first, second]), \
-                    patch.object(g, "show_connection", ready), patch.object(g, "verify_route", verify):
+                    patch.object(g, "announce_connection", ready), patch.object(g, "verify_route", verify):
                 await asyncio.wait_for(g.tunnel(self.gw, "ssh"), 6)
             self.assertEqual(seen, ["https://first.app.lhr.life/v1", "https://second.app.lhr.life/v1"])
             second.terminate.assert_called_once()
