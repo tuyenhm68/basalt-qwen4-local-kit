@@ -39,20 +39,36 @@ span{font-size:13px;border-radius:20px;padding:6px 12px;background:#282f38}span.
 <footer><div id="notice" role="status"></div><button id="rotate">Rotate Internet key</button><button id="stop">Stop sharing</button></footer>
 </main>
 <script>
-const el=id=>document.getElementById(id), token=location.hash.slice(1)
-history.replaceState(null,'','/')
+const el=id=>document.getElementById(id)
+const sessionName='basalt.panel.session'
+let token=location.hash.slice(1)
+if(token)history.replaceState(null,'','/')
+else try{token=sessionStorage.getItem(sessionName)||''}catch{}
+window.addEventListener('hashchange',()=>{if(location.hash)location.reload()})
+function rememberSession(value){
+ try{
+  if(value)sessionStorage.setItem(sessionName,value)
+  else sessionStorage.removeItem(sessionName)
+ }catch{} // Storage may be disabled. The private link still works.
+}
+const linkHelp='Press P then Enter in Export URL. Open the complete private link including # and the code.'
 let closed=false,busy=false,lastUrl=''
 const say=text=>el('notice').textContent=text
 async function request(action){
  const res=await fetch('/panel/'+action,{method:'POST',headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error'})
- if(!res.ok)throw Error(res.status===403?'Open the private link from Export URL.':'Request failed. Check the terminal.')
+ if(res.status===403){
+  rememberSession('')
+  throw Error('Invalid or expired panel link. '+linkHelp)
+ }
+ if(!res.ok)throw Error('Request failed. Check the terminal.')
  return res.json()
 }
 function disable(value){document.querySelectorAll('button,input').forEach(e=>e.disabled=value)}
 function offline(message){
  closed=true;disable(true);el('open').removeAttribute('href')
+ el('hint').textContent=message
  for(const id of ['server','tunnel']){el(id).className='';el(id).textContent='Disconnected'}
- say(message)
+ say('')
 }
 async function refresh(){
  if(closed||busy)return
@@ -60,6 +76,7 @@ async function refresh(){
  try{
  const data=await request('status')
  if(closed)return
+ rememberSession(token)
  disable(false)
  if(data.url&&lastUrl&&lastUrl!==data.url)say('URL changed. Update your client with the new URL.')
  if(data.url)lastUrl=data.url
@@ -95,7 +112,7 @@ async function copy(id){
 async function change(action){
  try{
  await request(action)
- if(action==='stop'){offline('Stop requested. Check the terminal.');return}
+ if(action==='stop'){rememberSession('');offline('Stop requested. Check the terminal.');return}
  say(action==='rotate'?'Key rotated. Update your clients.':'Key preference updated.')
  }catch(e){say(e.message)}
  while(busy)await new Promise(r=>setTimeout(r,100))
@@ -110,6 +127,6 @@ el('admin').onclick=()=>copy('admin')
 el('save').onchange=e=>change(e.target.checked?'save':'forget')
 el('rotate').onclick=()=>{if(confirm('Replace the Internet key and invalidate the old one?'))change('rotate')}
 el('stop').onclick=()=>{if(confirm('Stop sharing and any Basalt server started by this launcher?'))change('stop')}
-if(token){refresh();setInterval(refresh,10000)}else offline('Open the private link from Export URL.')
+if(token){refresh();setInterval(refresh,10000)}else offline(linkHelp)
 </script>
 </html>

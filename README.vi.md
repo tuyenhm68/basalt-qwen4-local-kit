@@ -147,7 +147,7 @@ Nếu SSH mất kết nối (kể cả mã 255), launcher thử lại sau 2, 5, 
 
 ### Control Panel của Local Kit
 
-Khởi động Export URL trong terminal tương tác. Sau khi xác minh đường dẫn công khai, mở **liên kết Control Panel riêng tư** in trong terminal, bao gồm cả phần sau dấu `#`. Giao diện riêng chạy tại `127.0.0.1:18089`. Ai có liên kết và truy cập được cổng này có thể lấy cả hai khóa và điều khiển phiên. Giữ kín liên kết, tránh ghi log terminal và mở lại liên kết đầy đủ sau khi tải lại trang. Không công khai cổng này.
+Khởi động Export URL trong terminal tương tác. Sau khi xác minh đường dẫn công khai, mở **liên kết Control Panel riêng tư** in trong terminal, bao gồm cả phần sau dấu `#`. Giao diện riêng chạy tại `127.0.0.1:18089`. Ai có liên kết và truy cập được cổng này có thể lấy cả hai khóa và điều khiển phiên. Giữ kín liên kết và tránh ghi log terminal. Nếu trình duyệt cho phép lưu phiên, tab hiện tại vẫn kết nối sau khi nhấn F5. Khi mở tab mới hoặc khởi động lại Export URL, nhấn **P** rồi Enter trong terminal và mở lại liên kết riêng tư đầy đủ. Không công khai cổng này.
 
 **Dùng chung khóa Internet.** Trong Control Panel, nhấn **Copy URL** ở dòng phù hợp rồi dán vào Base URL của DeepSeek Harness. Giữ nguyên **Internet key** và Model ID khi đổi URL.
 

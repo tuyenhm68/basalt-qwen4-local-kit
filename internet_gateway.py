@@ -507,6 +507,11 @@ def handle_shortcut(action, gateway, url):
                 print("Khong copy duoc Admin API key. Kiem tra clipboard Windows.", flush=True)
             else:
                 print("Khong copy duoc Admin API key. Thu: bash export_url.sh clipboard-check", flush=True)
+        elif action == "p":
+            if getattr(gateway, "panel_link", ""):
+                print("Control Panel (rieng tu):", gateway.panel_link, flush=True)
+            else:
+                print("Control Panel khong kha dung.", flush=True)
         elif action == "k":
             print("Internet API key:", gateway.key, flush=True)
         elif action == "l":
@@ -537,6 +542,7 @@ def show_connection(url):
         ("A + Enter", "Sao chep Admin API key", "Copy admin API key"),
         ("C + Enter", "Sao chep URL API", "Copy API URL"),
         ("L + Enter", "Xem dia chi Basalt UI", "Show Basalt UI addresses"),
+        ("P + Enter", "Xem link Control Panel", "Show private panel link"),
         ("K + Enter", "Hien Internet API key", "Show Internet API key"),
         ("R + Enter", "Doi Internet API key", "Rotate Internet API key"),
         ("S + Enter", "Dung chia se", "Stop sharing"),

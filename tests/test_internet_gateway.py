@@ -57,6 +57,16 @@ http.server.HTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_fo
 
 
 class Shortcuts(unittest.TestCase):
+    def test_panel_link_only_in_terminal(self):
+        gw = g.Gateway(None, 8080, "admin", "public")
+        gw.panel_link = "http://127.0.0.1:18089/#example"
+        for interactive in (False, True):
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output), patch.object(sys.stdin, "isatty", return_value=True), \
+                    patch.object(output, "isatty", return_value=interactive):
+                g.handle_shortcut("p", gw, "url")
+            self.assertEqual(gw.panel_link in output.getvalue(), interactive)
+
     def test_shortcut_table(self):
         for columns in (35, 42, 65, 66, 80):
             for ssh in (True, False):
@@ -70,10 +80,10 @@ class Shortcuts(unittest.TestCase):
                     self.assertIn("Action (Chuc nang)", table[1])
                     self.assertTrue(all(line.count("|") == 3 for line in table if line.startswith("|")))
                     if columns >= 66:
-                        self.assertEqual(len(table), 11)
+                        self.assertEqual(len(table), 12)
                     self.assertTrue(all(len(line) == len(table[0]) <= columns for line in table))
                     keys = [line.split("|")[1].strip() for line in table[3:-1]]
-                    self.assertEqual(list(filter(bool, keys)), ["Enter"] + [k + " + Enter" for k in "ACLKRS"])
+                    self.assertEqual(list(filter(bool, keys)), ["Enter"] + [k + " + Enter" for k in "ACLPKRS"])
                     actions = " ".join(line.split("|")[2].strip() for line in table[3:-1])
                     self.assertIn("Copy admin API key (Sao chep Admin API key)", actions)
                     self.assertIn("Stop sharing (Dung chia se)", actions)

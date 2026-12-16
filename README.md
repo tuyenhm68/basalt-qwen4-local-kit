@@ -147,7 +147,7 @@ If SSH disconnects (including exit 255), the launcher retries after 2, 5, 10, 20
 
 ### Local Kit Control Panel
 
-Start Export URL in an interactive terminal. After the public route is verified, open the **private Control Panel link** printed there, including everything after `#`. It opens a separate dashboard at `127.0.0.1:18089`. The link grants access to both keys and session controls. Keep it private, avoid terminal logging and reopen the full link after a browser refresh. Never expose this port publicly.
+Start Export URL in an interactive terminal. After the public route is verified, open the **private Control Panel link** printed there, including everything after `#`. It opens a separate dashboard at `127.0.0.1:18089`. The link grants access to both keys and session controls. Keep it private and avoid terminal logging. The current tab remembers the verified panel session across refreshes if session storage is enabled. For a new tab or after restarting Export URL, press **P** then Enter in the terminal and open the full private link again. Never expose this port publicly.
 
 **One Internet key for both URLs.** In Control Panel, click **Copy URL** on the desired row and paste it into the Base URL field in DeepSeek Harness. Keep the same **Internet key** and model ID when switching.
 
