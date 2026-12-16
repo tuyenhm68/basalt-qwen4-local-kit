@@ -2,7 +2,7 @@
 @echo off
 chcp 65001 >nul
 setlocal DisableDelayedExpansion
-set "ASK_ROOT=%~dp0"
+set "ASK_FILE=%~f0"
 if "%~1"=="" (
     echo Cach dung:
     echo   .\ask.bat "Noi dung cau hoi cua ban"
@@ -10,7 +10,7 @@ if "%~1"=="" (
     exit /b 1
 )
 set "ASK_ARGS=%*"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "Invoke-Expression ([System.IO.File]::ReadAllText('%~f0', [System.Text.Encoding]::UTF8))"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Invoke-Expression ([System.IO.File]::ReadAllText($env:ASK_FILE, [System.Text.Encoding]::UTF8))"
 endlocal & exit /b %errorlevel%
 #>
 
@@ -18,8 +18,13 @@ endlocal & exit /b %errorlevel%
 
 # Read literal launcher settings without executing the batch file.
 $Settings = @{}
-foreach ($Name in 'Start-Qwen4.bat', 'run_qwen.bat') {
-    $Launcher = Join-Path $env:ASK_ROOT $Name
+$Folder = [IO.FileInfo]::new($env:ASK_FILE).Directory
+$Root = $Folder.FullName
+if ($Folder.Name -in 'windows', 'kit' -and $Folder.Parent) {
+    $Root = $Folder.Parent.FullName
+}
+foreach ($Name in 'kit\Start-Qwen4.bat', 'Start-Qwen4.bat', 'run_qwen.bat') {
+    $Launcher = Join-Path $Root $Name
     if (Test-Path -LiteralPath $Launcher) {
         foreach ($Line in [IO.File]::ReadAllLines($Launcher)) {
             if ($Line -match '^\s*set\s+"(MY_API_KEY|PORT)=(.*)"\s*$') {
@@ -35,7 +40,11 @@ $ApiKey = if ($env:ASK_KEY) { $env:ASK_KEY } elseif (([uri]$Url).IsLoopback) {
     if ($env:MY_API_KEY) { $env:MY_API_KEY } else { $Settings.MY_API_KEY }
 }
 if (-not $ApiKey) {
-    Write-Error 'Thieu API key. Hay dat ASK_KEY cho server nay.'
+    if (([uri]$Url).IsLoopback) {
+        [Console]::Error.WriteLine('Thieu API key. Kiem tra kit\Start-Qwen4.bat hoac chay install.bat o thu muc goc.')
+    } else {
+        [Console]::Error.WriteLine('Thieu API key. Hay dat ASK_KEY cho server nay.')
+    }
     exit 1
 }
 
