@@ -373,7 +373,7 @@ set "MAX_CONTEXT=$MaxContext"
 set "PLE_IO=$PleIoMode"
 
 cd /d "%BASALT_ROOT%" || exit /b 1
-set "UPDATE_CORE=%BASALT_ROOT%\basalt_update.py"
+set "UPDATE_CORE=%BASALT_ROOT%\kit\basalt_update.py"
 if exist "%UPDATE_CORE%" (
     "%BASALT_PYTHON%" -B "%UPDATE_CORE%" --install-dir "%BASALT_ROOT%" --startup
     if errorlevel 1 (
@@ -425,23 +425,12 @@ if ((Test-Path -LiteralPath $AskSource) -and ($CurrentScriptDir.TrimEnd('\') -ne
 }
 
 # Optional sharing files. Do not start a tunnel during setup.
-foreach ($name in 'internet_gateway.py','control_panel.html','Export-URL.bat','Stop-Export.bat') {
+New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir 'kit') | Out-Null
+foreach ($name in 'start.bat','kit\internet_gateway.py','kit\control_panel.html','kit\basalt_update.py','windows\Update-Basalt-Windows.ps1') {
     $src = Join-Path $PSScriptRoot "..\$name"
-    $dst = Join-Path $InstallDir $name
+    $dst = Join-Path $InstallDir ($name -replace '^windows\\','')
     if ((Test-Path -LiteralPath $src) -and [IO.Path]::GetFullPath($src) -ne [IO.Path]::GetFullPath($dst)) {
         Copy-Item -LiteralPath $src -Destination $dst -Force
-    }
-}
-
-# Include the updater when installing from a complete checkout.
-$UpdateCore = Join-Path $PSScriptRoot '..\basalt_update.py'
-$UpdateScript = Join-Path $PSScriptRoot 'Update-Basalt-Windows.ps1'
-if ((Test-Path -LiteralPath $UpdateCore) -and (Test-Path -LiteralPath $UpdateScript)) {
-    foreach ($Source in $UpdateCore,$UpdateScript) {
-        $Destination = Join-Path $InstallDir (Split-Path $Source -Leaf)
-        if ([IO.Path]::GetFullPath($Source) -ne [IO.Path]::GetFullPath($Destination)) {
-            Copy-Item -LiteralPath $Source -Destination $Destination -Force
-        }
     }
 }
 
@@ -476,6 +465,6 @@ if ($OpenFirewall) {
 Write-Host "`n==========================================================" -ForegroundColor Green
 Write-Host " HOAN TAT CAI DAT TAI: $InstallDir" -ForegroundColor Green
 if ($SkipModelDownload) { Write-Host "Da bo qua tai. Dat model vao $ModelDir truoc khi chay." }
-Write-Host " 1. Click dup '$StartBatPath' de chay Server" -ForegroundColor White
-Write-Host " 2. Test tu CLI: .\ask.bat `"xin chao`"" -ForegroundColor White
+Write-Host " 1. Click dup start.bat va chon 1 de chay Server" -ForegroundColor White
+Write-Host " 2. Test tu CLI: .\start.bat ask `"xin chao`"" -ForegroundColor White
 Write-Host "==========================================================" -ForegroundColor Green

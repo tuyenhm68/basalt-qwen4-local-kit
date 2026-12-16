@@ -7,8 +7,8 @@ trap 'rm -rf -- "$tmp"' EXIT
 export HOME="$tmp/test home"
 root="$tmp/repo with spaces"
 mkdir -p "$HOME" "$root"
-cp -R "$repo/ubuntu" "$repo/install.sh" "$root/"
-printf 'import sys\nprint(sys.argv[2])\n' > "$root/basalt_update.py"
+cp -R "$repo/ubuntu" "$repo/kit" "$repo/start.sh" "$root/"
+printf 'import sys\nprint(sys.argv[2])\n' > "$root/kit/basalt_update.py"
 mkdir -p "$root"/{.venv/bin,bin,serve,models}
 unset API_KEY MY_API_KEY MAX_CONTEXT PORT PLE_IO
 export SKIP_MODEL_DOWNLOAD=1
@@ -37,10 +37,16 @@ printf '#!/bin/sh\nexit 0\n' > "$root/bin/basalt"
 touch "$root/serve/server.py" "$root/requirements.txt"
 cd "$tmp"
 run_install() {
-    bash "$root/install.sh" </dev/null >/dev/null
+    bash "$root/start.sh" install </dev/null >/dev/null
 }
-run_install
+bash "$root/start.sh" </dev/null >/dev/null
+bash "$root/start.sh" <<<0 >/dev/null
+[[ $(bash "$root/start.sh" version) == "$root" ]]
 [[ ! -e "$HOME/basalt" && ! -e "$tmp/.basalt-config" ]]
+printf 'import sys\nprint(sys.argv[1])\n' > "$root/kit/internet_gateway.py"
+for pair in 2:localhost 3:status 4:stop 5:check; do
+    [[ $(bash "$root/start.sh" <<<"${pair%:*}" | tail -1) == "${pair#*:}" ]]
+done
 legacy="$HOME/legacy install"
 mkdir -p "$legacy"
 ln -s "$root/.venv" "$legacy/.venv"

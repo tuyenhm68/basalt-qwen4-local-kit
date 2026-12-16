@@ -47,7 +47,7 @@ models/.download.lock
 /LICENSE
 /THIRD_PARTY_LICENSES
 
-# Ubuntu launchers copied next to install.sh
+# Ubuntu launchers copied next to start.sh
 /ask.sh
 /start_qwen4.sh
 /download_model.sh

@@ -19,7 +19,7 @@ echo "   BASALT + QWEN4-35B-A3B ONE-CLICK INSTALLER (UBUNTU)    "
 echo "=========================================================="
 
 if [[ ${1:-} != --check ]]; then
-    if [[ "$INSTALL_DIR" == -* ]]; then echo "Dung: bash install.sh [--check | THU_MUC]" >&2; exit 1; fi
+    if [[ "$INSTALL_DIR" == -* ]]; then echo "Dung: bash start.sh install [--check | THU_MUC]" >&2; exit 1; fi
     mkdir -p -- "$INSTALL_DIR"
     INSTALL_DIR=$(cd -- "$INSTALL_DIR" && pwd -P)
 fi
@@ -194,15 +194,13 @@ for file in download_model.sh python-env.sh ask.sh start_qwen4.sh; do
     fi
 done
 # Sharing is opt-in. The connector is only downloaded on first use.
-for file in export_url.sh stop_export.sh internet_gateway.py control_panel.html; do
+mkdir -p "$INSTALL_DIR/kit"
+for file in start.sh kit/internet_gateway.py kit/control_panel.html kit/basalt_update.py; do
     if [[ -f "$SCRIPT_DIR/../$file" && ! "$SCRIPT_DIR/../$file" -ef "$INSTALL_DIR/$file" ]]; then
         install -m 755 "$SCRIPT_DIR/../$file" "$INSTALL_DIR/$file"
     fi
 done
-if [[ -f "$SCRIPT_DIR/../basalt_update.py" && -f "$SCRIPT_DIR/update_basalt_ubuntu.sh" ]]; then
-    if [[ ! "$SCRIPT_DIR/../basalt_update.py" -ef "$INSTALL_DIR/basalt_update.py" ]]; then
-        install -m 644 "$SCRIPT_DIR/../basalt_update.py" "$INSTALL_DIR/basalt_update.py"
-    fi
+if [[ -f "$SCRIPT_DIR/update_basalt_ubuntu.sh" ]]; then
     if [[ ! "$SCRIPT_DIR/update_basalt_ubuntu.sh" -ef "$INSTALL_DIR/update_basalt_ubuntu.sh" ]]; then
         install -m 755 "$SCRIPT_DIR/update_basalt_ubuntu.sh" "$INSTALL_DIR/update_basalt_ubuntu.sh"
     fi
@@ -245,4 +243,4 @@ else
     echo "Da bo qua tai model. Dat file .basalt vao $INSTALL_DIR/models truoc khi chay."
 fi
 echo "Da cai Basalt vao $INSTALL_DIR. Khoi dong bang lenh"
-printf '  bash %q\n' "$INSTALL_DIR/start_qwen4.sh"
+printf '  bash %q start\n' "$INSTALL_DIR/start.sh"

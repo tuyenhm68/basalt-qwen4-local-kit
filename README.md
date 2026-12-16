@@ -6,6 +6,19 @@ Run Qwen4-35B-A3B locally on an NVIDIA GPU. The installer picks the Basalt build
 
 [Windows](#windows) · [Ubuntu](#ubuntu) · [Localhost.run](#localhost-run) · [Auto Update](#update) · [API](#api) · [Troubleshooting](#troubleshooting)
 
+Open **start.bat** on Windows or run **bash start.sh** on Ubuntu. The first run installs Basalt. Open it again to choose an action. Keep the included folders together. Choose **2** only when you want Internet sharing.
+
+| # | Action | Windows (CMD) | Ubuntu |
+|---|---|---|---|
+| 1 | Start locally | `start.bat start` | `bash start.sh start` |
+| 2 | Share online and open Control Panel | `start.bat export` | `bash start.sh export` |
+| 3 | Show sharing status | `start.bat status` | `bash start.sh status` |
+| 4 | Stop sharing | `start.bat stop` | `bash start.sh stop` |
+| 5 | Check API | `start.bat check` | `bash start.sh check` |
+| 6 | Check for updates | `start.bat version` | `bash start.sh version` |
+| 7 | Update | `start.bat update` | `bash start.sh update` |
+| 8 | Install or repair | `start.bat install` | `bash start.sh install` |
+
 ## Before you install
 
 - Use Windows 10/11 x64 or Ubuntu 24.04 x86-64 with an NVIDIA R580 or newer driver for CUDA 13. Run `nvidia-smi` to check.
@@ -30,10 +43,10 @@ cd basalt-qwen4-local-kit
 ### Double-click to install
 
 1. If you downloaded a ZIP file, extract the entire archive first.
-2. Double-click `install.bat` at the repository root. Approve Windows prompts if you trust the installer. Keep the window open while the model downloads.
-3. The window closes automatically after a successful install. To start the server, double-click `Start-Qwen4.bat` next to `install.bat`. On failure, the window stays open with the error. After a network interruption, run `install.bat` again to resume the model download.
+2. Double-click `start.bat` at the repository root. Approve Windows prompts if you trust the installer. Keep the window open while the model downloads.
+3. Reopen `start.bat` and choose **1** to start locally. If a download was interrupted, choose **8** to resume.
 
-Basalt installs in the folder containing `install.bat`. Extract the repository to a drive with enough free space and keep this folder after installation. Models are stored in `.\models`. For an existing installation elsewhere, pass `-InstallDir "$HOME\basalt"` when updating or downloading models to keep using that installation. Existing files are not moved automatically.
+Basalt installs in the folder containing `start.bat`. Extract the repository to a drive with enough free space and keep this folder after installation. Models are stored in `.\models`. For an existing installation elsewhere, pass `-InstallDir "$HOME\basalt"` when updating or downloading models to keep using that installation. Existing files are not moved automatically.
 
 The installer generates a random API key for new installations and reuses the existing key on reinstall. You can find `MY_API_KEY` in `Start-Qwen4.bat`. Keep this key private.
 
@@ -51,7 +64,7 @@ After checking the GPU and driver, the script installs only missing prerequisite
 
 Miniconda installs for the current user in `$env:USERPROFILE\miniconda3` without replacing the default Python or adding Python directories to `PATH`. The script creates the `basalt` environment with Python 3.12, installs CUDA 13 DLLs, downloads the model and writes the launcher.
 
-For new environments, the installer uses only `conda-forge` to obtain Python 3.12, pip and their dependencies. Your existing Conda channel settings stay unchanged. If an older installer stopped with `CondaToSNonInteractiveError`, update the repository and rerun `install.bat`. Keep your existing Miniconda installation.
+For new environments, the installer uses only `conda-forge` to obtain Python 3.12, pip and their dependencies. Your existing Conda channel settings stay unchanged. If an older installer stopped with `CondaToSNonInteractiveError`, update the repository and rerun `start.bat`. Keep your existing Miniconda installation.
 
 The installer checks `CONDA_EXE`, then `PATH` and common Miniconda, Anaconda and Miniforge folders. For a custom location, set `$env:CONDA_EXE` to the executable before running the installer.
 
@@ -75,14 +88,14 @@ To optionally verify Conda after installation, open a new CMD or PowerShell wind
 Windows launchers enable image input by default with `--vision dynamic`. If your custom model lacks `vision/mmproj`, remove `--vision dynamic` from the launcher.
 
 ```powershell
-& ".\Start-Qwen4.bat"
+.\start.bat start
 ```
 
 Leave the server running. In a second PowerShell window, send a test message. Use `--notk` to turn off reasoning.
 
 ```powershell
-& ".\ask.bat" "Hello"
-& ".\ask.bat" --notk "Explain MoE in one sentence"
+.\start.bat ask "Hello"
+.\start.bat ask --notk "Explain MoE in one sentence"
 ```
 
 ## Ubuntu
@@ -92,30 +105,30 @@ Leave the server running. In a second PowerShell window, send a test message. Us
 Extract the entire repository and open a terminal at its root as a regular user on Ubuntu 24.04 or newer (x86-64). An NVIDIA R580 or newer driver and Internet access are required.
 
 ```bash
-bash install.sh
+bash start.sh
 ```
 
-The installer uses APT for missing system packages. Ubuntu may prompt for your `sudo` password. You do not need to install Python, pip or the CUDA Toolkit yourself. The script sets up a Python 3.12+ `.venv`, checks Basalt and the CUDA libraries, then downloads the appropriate model. Run the same command again to resume interrupted downloads.
+The installer uses APT for missing system packages. Ubuntu may prompt for your `sudo` password. You do not need to install Python, pip or the CUDA Toolkit yourself. The script sets up a Python 3.12+ `.venv`, checks Basalt and the CUDA libraries, then downloads the appropriate model. Run `bash start.sh install` to resume interrupted downloads.
 
-Basalt installs in the folder containing `install.sh`. Extract the repository to a drive with enough space and keep the folder after installation. A random API key is stored in `./.basalt-config` with mode `600`. Reinstalling preserves existing settings and keys, replacing the sample key if present. Use `API_KEY` or `PORT` to override them. Keep this file private.
+Basalt installs in the folder containing `start.sh`. Extract the repository to a drive with enough space and keep the folder after installation. A random API key is stored in `./.basalt-config` with mode `600`. Reinstalling preserves existing settings and keys, replacing the sample key if present. Use `API_KEY` or `PORT` to override them. Keep this file private.
 
-- Preview only: `bash install.sh --check`.
-- Custom folder: `bash install.sh "/mnt/ssd/Basalt"`. Run the installed scripts from that directory.
-- Bring your own model: run `SKIP_MODEL_DOWNLOAD=1 bash install.sh` and put the `.basalt` file in `./models/`.
+- Preview only: `bash start.sh install --check`.
+- Custom folder: `bash start.sh install "/mnt/ssd/Basalt"`. Run the installed scripts from that directory.
+- Bring your own model: run `SKIP_MODEL_DOWNLOAD=1 bash start.sh install` and put the `.basalt` file in `./models/`.
 
-If you already installed in `~/basalt`, run `bash install.sh ~/basalt` to keep using that directory. The default installation does not move existing files.
+If you already installed in `~/basalt`, run `bash start.sh install ~/basalt` to keep using that directory. The default installation does not move existing files.
 
 ### 2. Start the server and test chat
 
 ```bash
-bash ./start_qwen4.sh
+bash start.sh start
 ```
 
 Open a second terminal to send a prompt.
 
 ```bash
-bash ./ask.sh "Hello"
-bash ./ask.sh --notk "Explain MoE in one sentence"
+bash start.sh ask "Hello"
+bash start.sh ask --notk "Explain MoE in one sentence"
 ```
 
 ## Resume a download
@@ -133,13 +146,13 @@ bash ./download_model.sh
 <a id="localhost-run"></a>
 ## Export URL with Localhost.run
 
-Sharing is off by default. To share, double-click **Export-URL.bat** on Windows or run **`bash export_url.sh`** on Ubuntu. The launcher starts Basalt if needed, waits up to five minutes and opens a tunnel. The first run downloads HTTP dependencies to `~/.basalt-share`. Keep the terminal open.
+To share over the Internet, choose **2** in the menu or run `start.bat export` on Windows or `bash start.sh export` on Ubuntu. The launcher starts Basalt if needed, waits up to five minutes and opens a tunnel. The first run downloads HTTP dependencies to `~/.basalt-share`. Keep the terminal open.
 
 OpenSSH Client and outbound SSH to localhost.run on port 22 are required. If missing, install OpenSSH Client in Windows Optional Features or run `sudo apt install openssh-client` on Ubuntu. No service account or domain is required.
 
 Wait for **Base URL**, then open Control Panel to copy the URL, Internet key and model ID. In DeepSeek Harness select OpenAI Chat Completions and enable SSE streaming. The explicit `localhost` argument remains supported for existing launch commands.
 
-Run `bash export_url.sh check` or `Export-URL.bat check` to verify local authentication and the model list without opening a tunnel. If the connection is refused, keep Basalt running in a separate terminal and check its port (default 8080). Set `BASALT_LOCAL_PORT` if needed.
+Run `bash start.sh check` or `start.bat check` to verify local authentication and the model list without opening a tunnel. If the connection is refused, keep Basalt running in a separate terminal and check its port (default 8080). Set `BASALT_LOCAL_PORT` if needed.
 
 The [free service](https://localhost.run/docs) requires no account. It can throttle traffic or rotate the domain. Copy the latest verified URL again after a change. Only the API gateway is forwarded. The provider terminates HTTPS and can read prompts, answers and the Internet key. Use a temporary key for testing and avoid sensitive content. The launcher pins the [SSH host key](https://localhost.run/docs/security) and disables personal SSH identities. If the connection fails, check OpenSSH and network access, then restart sharing. Do not disable host verification.
 
@@ -165,7 +178,7 @@ The original Basalt server uses the **Admin key** on port `8080` by default. Sto
 ```sh
 ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:8089:127.0.0.1:8089 -L 127.0.0.1:8088:127.0.0.1:8088 -L 127.0.0.1:8080:127.0.0.1:8080 tuyenhm@HOST
 cd ~/Downloads/basalt-qwen4-local-kit
-bash export_url.sh
+bash start.sh export
 ```
 
 Open the printed link on Windows. The port 8080 forward is only for **Open UI**. Replace both occurrences of 8080 with the configured Basalt port. If that port is busy locally, omit the port 8080 forward and do not use Open UI. Confirm the destination before pasting an admin key. If Windows port 8088 is busy, use `-L 127.0.0.1:8090:127.0.0.1:8088` and enter `http://127.0.0.1:8090/v1` in your client.
@@ -177,15 +190,15 @@ Open the printed link on Windows. The port 8080 forward is only for **Open UI**.
 
 ### Connect and stop
 
-Press **Enter** alone to copy the Internet API key. For other shortcuts, type a letter then press Enter. **A** copies the local Admin API key without displaying it. **L** lists the local Basalt UI and possible LAN addresses. Use the admin key only with your own local Basalt UI. **C** copies the public URL. **K** shows the Internet key. **R** rotates only the Internet key. **S** stops sharing. Ubuntu clipboard access requires a graphical session with `wl-copy` or `xclip`. You can also use `Stop-Export.bat` or `bash stop_export.sh` in the same installation.
+Press **Enter** alone to copy the Internet API key. For other shortcuts, type a letter then press Enter. **A** copies the local Admin API key without displaying it. **L** lists the local Basalt UI and possible LAN addresses. Use the admin key only with your own local Basalt UI. **C** copies the public URL. **K** shows the Internet key. **R** rotates only the Internet key. **S** stops sharing. Ubuntu clipboard access requires a graphical session with `wl-copy` or `xclip`. You can also use `start.bat stop` or `bash start.sh stop` in the same installation.
 
-**SSH from Windows Terminal.** Run `bash export_url.sh clipboard-check` over a direct interactive SSH connection outside tmux or screen. Paste into Notepad and confirm you see `Basalt-clipboard-test`. Then run `bash export_url.sh`. Press **Enter** for the Internet API key, **A** then Enter for the admin key, or **C** then Enter for the URL. These shortcuts send OSC 52 to the client terminal without Ubuntu desktop tools. The Internet key stays hidden on startup over SSH. Use a trusted terminal without session logging. OSC 52 cannot confirm a clipboard write, so test before using real keys.
+**SSH from Windows Terminal.** Run `bash start.sh clipboard-check` over a direct interactive SSH connection outside tmux or screen. Paste into Notepad and confirm you see `Basalt-clipboard-test`. Then run `bash start.sh export`. Press **Enter** for the Internet API key, **A** then Enter for the admin key, or **C** then Enter for the URL. These shortcuts send OSC 52 to the client terminal without Ubuntu desktop tools. The Internet key stays hidden on startup over SSH. Use a trusted terminal without session logging. OSC 52 cannot confirm a clipboard write, so test before using real keys.
 
-**Ubuntu Desktop.** The Ubuntu installer tries to install the clipboard tool for the active desktop. For existing installs, run `sudo apt install wl-clipboard xclip` in a second terminal and retry **A**. X11 also supports `xsel`. A plain SSH session without a graphical display cannot access the desktop clipboard. Run `bash export_url.sh clipboard-check` to replace the clipboard with `Basalt-clipboard-test` and diagnose the desktop session without loading the Basalt configuration or starting a tunnel.
+**Ubuntu Desktop.** The Ubuntu installer tries to install the clipboard tool for the active desktop. For existing installs, run `sudo apt install wl-clipboard xclip` in a second terminal and retry **A**. X11 also supports `xsel`. A plain SSH session without a graphical display cannot access the desktop clipboard. Run `bash start.sh clipboard-check` to replace the clipboard with `Basalt-clipboard-test` and diagnose the desktop session without loading the Basalt configuration or starting a tunnel.
 
 Set the OpenAI-compatible client's base URL to the displayed address including `/v1`. Use the **Internet key** as its API key. The local Basalt key must stay private. Use `GET /v1/models` to retrieve the model ID. To use the bundled `ask` scripts remotely, set `ASK_URL` to the full address ending in `/v1/chat/completions` and `ASK_KEY` to the Internet key. Set `ASK_STREAM=0` to disable streaming.
 
-- Use `bash export_url.sh status` or `Export-URL.bat status` to see the current URL. Replace `status` with `stop` to end sharing.
+- Use `bash start.sh status` or `start.bat status` to see the current URL. Replace `status` with `stop` to end sharing.
 - For automation, set `BASALT_SHARE_KEY` via a secret manager (32–128 random letters, digits or `_.~-`).
 - The launcher reads the local port and key from the installation. For custom servers use `BASALT_LOCAL_PORT` and `BASALT_LOCAL_KEY`. The server must reject anonymous requests. One gateway can listen on `127.0.0.1:8088` at a time.
 - Only `GET /v1/models` and JSON `POST` requests to `/v1/chat/completions`, `/v1/messages` and `/v1/responses` are forwarded. Use `Authorization: Bearer <internet-key>` or `x-api-key`. Admin pages, logs and other routes are blocked. Use inline base64 images with a vision-capable server. Limit each body to 16 MiB, with up to two simultaneous requests and 60 requests per minute across the gateway.
@@ -195,38 +208,38 @@ Set the OpenAI-compatible client's base URL to the displayed address including `
 
 On every start, the Windows and Ubuntu launchers check GitHub Releases for the latest stable x64 build matching the first GPU in `nvidia-smi`. The GitHub request times out after five seconds. If a newer version is available, type **Y** or **Yes** to download, verify and install it before the server starts. **Enter** or **N** keeps the installed version. Offline and noninteractive starts continue without updating. If an approved update fails, review the error before restarting.
 
-To skip the startup check, set `$env:BASALT_CHECK_UPDATES = "0"` in PowerShell before starting the batch file or run `BASALT_CHECK_UPDATES=0 bash ./start_qwen4.sh`. This does not disable manual updates.
+To skip the startup check, set `$env:BASALT_CHECK_UPDATES = "0"` in PowerShell before starting the batch file or run `BASALT_CHECK_UPDATES=0 bash start.sh start`. This does not disable manual updates.
 
-Existing installations need the updated launcher and `basalt_update.py`. On Ubuntu, run `bash ubuntu/start_qwen4.sh` from the updated checkout for the default installation. On Windows, back up your launcher and rerun the installer with your existing installation directory, API key and port, then use the generated `Start-Qwen4.bat`. Custom launchers and direct engine invocations do not automatically gain this feature.
+When upgrading from an older kit, back up your settings and choose **8** in the checkout to refresh the startup scripts. For a custom installation, specify the original install directory again.
 
 **1. Check while the server is running.** Run the command for your OS from the repository root. Existing installations work without reinstalling Basalt.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -CheckOnly
+.\start.bat version
 ```
 
 ```bash
-bash ./update_basalt_ubuntu.sh --check-only
+bash start.sh version
 ```
 
 **2. Apply an update.** Stop Basalt with Ctrl+C in its terminal. Run one of the commands below, then restart with your usual launcher and test a prompt. Do not start the server while files are being replaced.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1
+.\start.bat update
 ```
 
 ```bash
-bash ./update_basalt_ubuntu.sh
+bash start.sh update
 ```
 
 **3. Roll back if needed.** Stop Basalt first. These commands restore the last saved installation without contacting GitHub. Use this option after an interrupted file replacement as well.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Update-Basalt-Windows.ps1 -Rollback
+.\start.bat rollback
 ```
 
 ```bash
-bash ./update_basalt_ubuntu.sh --rollback
+bash start.sh rollback
 ```
 
 ### What changes
@@ -235,7 +248,7 @@ bash ./update_basalt_ubuntu.sh --rollback
 - The updater stages the engine, server, tools, data and documentation, installs Python wheels into the staged tools directory, and checks the version and help output against launcher flags. A failed post-install check triggers automatic restoration. The checks do not run inference.
 - Models, API keys, launchers, context settings, Conda and the Ubuntu virtual environment stay in place. Backups under `.basalt-updates/` consume disk space. Only the most recent backup is available through the rollback command. Keep it until you have tested the new version.
 - On Linux, use Ubuntu 24.04 x86-64 with the CUDA 13 runtime and cuBLAS installed by this kit. The Ampere v0.7.2-ampere.1 binary needs glibc 2.38 or later. If the loader reports missing libraries, repair the runtime before retrying.
-- Use Python 3.12+ and curl. Windows resolves Python from the Conda environment named in the launcher and supports older launchers with a saved Python path. Override with `-CondaEnvName` or `-PythonPath`. Ubuntu prefers the installed `.venv`. Keep `basalt_update.py` at the repository root when running from source. New installations from a complete checkout include a copy of the updater.
+- Use Python 3.12+ and curl. Windows resolves Python from the Conda environment named in the launcher and supports older launchers with a saved Python path. Override with `-CondaEnvName` or `-PythonPath`. Ubuntu prefers the installed `.venv`.
 
 ## API
 
@@ -249,8 +262,8 @@ Open [Basalt UI](http://localhost:8080/), enter the key and click **Connect**. P
 | Anthropic Base URL | `http://localhost:8080` |
 | Anthropic Messages | `POST /v1/messages` |
 
-- **Windows** — `ask.bat` reads the key and port from `Start-Qwen4.bat` or `run_qwen.bat` in the same directory.
-- **Ubuntu** — `ask.sh` and the server share `./.basalt-config`. Restart the server after changing `MY_API_KEY` or `PORT`.
+- **Windows** — `start.bat ask` reads the key and port from `Start-Qwen4.bat` or `run_qwen.bat` in the same directory.
+- **Ubuntu** — `bash start.sh ask` and the server share `./.basalt-config`. Restart the server after changing `MY_API_KEY` or `PORT`.
 - **LAN** — Replace `localhost` with the server IP. When running `ask` remotely, set `ASK_URL` to the full Chat Completions URL and set `ASK_KEY` in the same terminal. Use a trusted private network because HTTP does not encrypt keys or messages.
 
 For Claude Code in Bash, set `ASK_KEY` first and replace `SERVER_IP` with the actual address.
@@ -280,11 +293,11 @@ These token counts are starting points for a single GPU. Systems with less than 
 |---|---|
 | `401`, `403` | Compare the client key with `MY_API_KEY` on the intended server. Check whether `ASK_KEY` overrides it. |
 | Model missing | Check the `models` folder. If it only contains a `.part` file, resume the download. |
-| Out of VRAM | Lower `MAX_CONTEXT` in the generated Windows launcher or run `MAX_CONTEXT=16384 bash ./start_qwen4.sh`. Use an Ampere-compatible pack on RTX 30. |
+| Out of VRAM | Lower `MAX_CONTEXT` in the generated Windows launcher or run `MAX_CONTEXT=16384 bash start.sh start`. Use an Ampere-compatible pack on RTX 30. |
 | `k8v4` streaming error | Remove `--kv-resident` from older launchers. |
 | Missing CUDA DLL or Python module | Check the driver, Python version and installed environment. Rerun the installer with the same key to repair dependencies. |
 | `Bad substitution` | Run the script with Bash. |
-| Garbled Vietnamese text in PowerShell | Use `ask.bat` to send UTF-8 text. |
+| Garbled Vietnamese text in PowerShell | Use `start.bat ask` to send UTF-8 text. |
 | Slow model reads | Store the model on an NVMe SSD. If RAM permits, try `PLE_IO=ram`. |
 
 ## Tests

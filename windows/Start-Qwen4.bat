@@ -7,7 +7,7 @@ set "BASALT_ROOT=%~dp0"
 if not exist "%BASALT_ROOT%bin\basalt.exe" if exist "%~dp0..\Start-Qwen4.bat" (
     "%~dp0..\Start-Qwen4.bat"
 )
-if not exist "%BASALT_ROOT%bin\basalt.exe" if exist "%~dp0..\basalt_update.py" set "BASALT_ROOT=%~dp0.."
+if not exist "%BASALT_ROOT%bin\basalt.exe" if exist "%~dp0..\kit\basalt_update.py" set "BASALT_ROOT=%~dp0.."
 if "%BASALT_ROOT:~-1%"=="\" set "BASALT_ROOT=%BASALT_ROOT:~0,-1%"
 
 REM Cau hinh LAN API Key & Context
@@ -30,8 +30,8 @@ if not exist "%BASALT_ROOT%\bin\basalt.exe" (
 )
 
 cd /d "%BASALT_ROOT%" || exit /b 1
-set "UPDATE_CORE=%BASALT_ROOT%\basalt_update.py"
-if exist "%~dp0..\basalt_update.py" if exist "%~dp0Update-Basalt-Windows.ps1" set "UPDATE_CORE=%~dp0..\basalt_update.py"
+set "UPDATE_CORE=%BASALT_ROOT%\kit\basalt_update.py"
+if exist "%~dp0..\kit\basalt_update.py" if exist "%~dp0Update-Basalt-Windows.ps1" set "UPDATE_CORE=%~dp0..\kit\basalt_update.py"
 if exist "%UPDATE_CORE%" (
     "%BASALT_PYTHON%" -B "%UPDATE_CORE%" --install-dir "%BASALT_ROOT%" --startup
     if errorlevel 1 (

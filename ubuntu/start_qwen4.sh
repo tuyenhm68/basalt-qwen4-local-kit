@@ -19,7 +19,7 @@ PORT="${PORT:-8080}"
 MAX_CONTEXT="${MAX_CONTEXT:-32768}"
 PLE_IO="${PLE_IO:-ram}"
 
-core="$BASALT_ROOT/basalt_update.py"
+core="$BASALT_ROOT/kit/basalt_update.py"
 if [[ -f "$core" ]]; then
     "$PY_BIN" -B "$core" --install-dir "$BASALT_ROOT" --startup
 fi

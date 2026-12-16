@@ -23,7 +23,7 @@ import threading
 import textwrap
 import time
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 CACHE = Path.home() / ".basalt-share"
 STATE = CACHE / hashlib.sha256(os.fsencode(ROOT)).hexdigest()[:20]
 GATEWAY_PORT = 8088
@@ -97,7 +97,7 @@ def local_server(port, key, start):
         launcher = next((ROOT / name for name in ("Start-Qwen4.bat", "run_qwen.bat")
                          if (ROOT / name).is_file()), None)
         if not launcher:
-            raise RuntimeError("Khong tim thay Start-Qwen4.bat. Hay chay install.bat.")
+            raise RuntimeError("Khong tim thay Start-Qwen4.bat. Hay chay start.bat install.")
         command = [str(Path(os.environ["SystemRoot"]) / "System32/cmd.exe"),
                    "/d", "/c", ".\\" + launcher.name]
         options = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
@@ -153,7 +153,7 @@ def check_server(port, key):
     try:
         _probe_server(port, key)
     except ConnectionRefusedError as exc:
-        start = "Start-Qwen4.bat" if os.name == "nt" else "bash start_qwen4.sh"
+        start = "start.bat start" if os.name == "nt" else "bash start.sh start"
         raise ServerOffline(
             f"Basalt tu choi ket noi tai {url}. Chay {start} trong cua so khac, "
             "doi server san sang va giu cua so do mo. Neu dung cong khac, dat BASALT_LOCAL_PORT."
@@ -509,7 +509,7 @@ def handle_shortcut(action, gateway, url):
             elif os.name == "nt":
                 print("Khong copy duoc Admin API key. Kiem tra clipboard Windows.", flush=True)
             else:
-                print("Khong copy duoc Admin API key. Thu: bash export_url.sh clipboard-check", flush=True)
+                print("Khong copy duoc Admin API key. Thu: bash start.sh clipboard-check", flush=True)
         elif action == "p":
             if getattr(gateway, "panel_link", ""):
                 print("Control Panel (rieng tu):", gateway.panel_link, flush=True)
@@ -615,7 +615,7 @@ def rotate_key(gateway):
 def panel_app(gateway, token):
     from aiohttp import web, ClientError
     app = web.Application(client_max_size=1024)
-    page = (ROOT / "control_panel.html").read_text(encoding="utf-8")
+    page = (Path(__file__).with_name("control_panel.html")).read_text(encoding="utf-8")
     headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
                "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; "
                "style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}

@@ -8,7 +8,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if (!$InstallDir) {
-    $InstallDir = if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'basalt_update.py')) {
+    $InstallDir = if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'kit\basalt_update.py')) {
         $PSScriptRoot
     } else {
         Split-Path -Parent $PSScriptRoot
@@ -16,8 +16,8 @@ if (!$InstallDir) {
 }
 $InstallDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallDir)
 if ($CheckOnly -and $Rollback) { throw 'Choose -CheckOnly or -Rollback.' }
-$Core = Join-Path $PSScriptRoot 'basalt_update.py'
-if (!(Test-Path -LiteralPath $Core)) { $Core = Join-Path $PSScriptRoot '..\basalt_update.py' }
+$Core = Join-Path $PSScriptRoot 'kit\basalt_update.py'
+if (!(Test-Path -LiteralPath $Core)) { $Core = Join-Path $PSScriptRoot '..\kit\basalt_update.py' }
 if (!$PythonPath) {
     $Launcher = Join-Path $InstallDir 'Start-Qwen4.bat'
     if (Test-Path -LiteralPath $Launcher) {
