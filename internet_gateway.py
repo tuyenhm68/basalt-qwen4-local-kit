@@ -93,13 +93,69 @@ def local_settings():
     return port, key
 
 
+class ServerOffline(RuntimeError):
+    pass
+
+
+class ServerStarting(RuntimeError):
+    pass
+
+
+@contextlib.contextmanager
+def local_server(port, key, start):
+    try:
+        check_server(port, key)
+    except ServerOffline:
+        if not start:
+            raise
+    else:
+        yield
+        return
+
+    launcher = ROOT / "start_qwen4.sh"
+    if not launcher.is_file():
+        launcher = ROOT / "ubuntu/start_qwen4.sh"
+    if not launcher.is_file():
+        raise RuntimeError("Khong tim thay start_qwen4.sh trong thu muc cai dat.")
+    env = os.environ.copy()
+    for name in ("TUNNEL_TOKEN", "BASALT_SHARE_KEY"):
+        env.pop(name, None)
+    env["PORT"] = str(port)
+    print(f"Dang khoi dong Basalt tren cong {port}...", flush=True)
+    child = subprocess.Popen(["bash", str(launcher)], env=env, stdin=subprocess.DEVNULL,
+                             start_new_session=True)
+    try:
+        deadline = time.monotonic() + 300
+        while True:
+            if child.poll() is not None:
+                raise RuntimeError(f"Basalt da thoat (ma {child.returncode}). Xem log phia tren.")
+            try:
+                check_server(port, key)
+                break
+            except (ServerOffline, ServerStarting) as exc:
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(f"Basalt chua san sang sau 300 giay. {exc}") from exc
+                time.sleep(1)
+        yield
+    finally:
+        if child.poll() is None:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(child.pid, signal.SIGTERM)
+            try:
+                child.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(child.pid, signal.SIGKILL)
+                child.wait()
+
+
 def check_server(port, key):
     url = f"http://127.0.0.1:{port}/v1/models"
     try:
         _probe_server(port, key)
     except ConnectionRefusedError as exc:
         start = "Start-Qwen4.bat" if os.name == "nt" else "bash start_qwen4.sh"
-        raise RuntimeError(
+        raise ServerOffline(
             f"Basalt tu choi ket noi tai {url}. Chay {start} trong cua so khac, "
             "doi server san sang va giu cua so do mo. Neu dung cong khac, dat BASALT_LOCAL_PORT."
         ) from exc
@@ -113,13 +169,15 @@ def _probe_server(port, key):
             conn.request("GET", "/v1/models", headers=auth)
             res = conn.getresponse()
             if res.status not in expected:
+                if res.status == 503:
+                    raise ServerStarting("Basalt tra ve HTTP 503.")
                 if auth and res.status in (401, 403):
                     raise RuntimeError("Basalt tu choi API key noi bo.")
                 if not auth and res.status == 200:
                     raise RuntimeError("Can bat xac thuc API key tren Basalt.")
                 raise RuntimeError(f"Basalt cong {port} tra ve HTTP {res.status} tai /v1/models.")
             if auth and not json.loads(res.read()).get("data"):
-                raise RuntimeError("Basalt chua co model.")
+                raise ServerStarting("Basalt chua co model.")
 
 
 def external_media(obj):
@@ -446,6 +504,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("action", nargs="?", choices=("quick", "named", "status", "stop", "check"))
     parser.add_argument("--hostname")
+    parser.add_argument("--start", action="store_true", help="Ubuntu: tu khoi dong Basalt neu can")
     args = parser.parse_args()
     mode = args.action
     if not mode:
@@ -458,10 +517,18 @@ def main():
     if mode == "quick" and args.hostname:
         raise ValueError("--hostname chi dung cho Named Tunnel.")
     port, key = local_settings()
-    check_server(port, key)
     if mode == "check":
+        check_server(port, key)
         print(f"Basalt 127.0.0.1:{port} OK. API key hop le, da nhan danh sach model.")
         return
+    if args.start and not sys.platform.startswith("linux"):
+        parser.error("--start chi ho tro Linux.")
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    with local_server(port, key, args.start):
+        share(mode, args, port, key)
+
+
+def share(mode, args, port, key):
     share_key = os.environ.get("BASALT_SHARE_KEY", "")
     if not share_key:
         if not sys.stdin.isatty() or not sys.stdout.isatty():
@@ -481,7 +548,6 @@ def main():
     CACHE.mkdir(mode=0o700, exist_ok=True)
     dependencies()
     binary = connector()
-    signal.signal(signal.SIGTERM, signal.default_int_handler)
     asyncio.run(serve(mode, host, token.strip(), port, key, share_key, binary))
 
 

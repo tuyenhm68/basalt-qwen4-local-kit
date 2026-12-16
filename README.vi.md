@@ -135,6 +135,8 @@ bash ./download_model.sh
 
 Tính năng chia sẻ **mặc định tắt**. Khởi động Basalt và đợi model sẵn sàng. Trong thư mục cài đặt, nhấp đúp `Export-URL.bat` trên Windows hoặc chạy `bash export_url.sh` trên Ubuntu. Lần đầu sử dụng, script tải thư viện HTTP và [cloudflared có kiểm tra SHA-256](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.0) vào `~/.basalt-share`. Bạn không cần mở cổng trên modem.
 
+Trên Ubuntu, chỉ cần chạy `bash export_url.sh quick --start` trong một cửa sổ. Với Named Tunnel, dùng `bash export_url.sh named --start --hostname ai.example.com`. Script dùng lại server đang chạy hoặc khởi động Basalt như bình thường (bao gồm truy cập LAN) và chờ tối đa 5 phút. Nhấn S rồi Enter để dừng chia sẻ. Script chỉ tắt server do chính nó khởi động.
+
 Chạy `bash export_url.sh check` hoặc `Export-URL.bat check` để kiểm tra xác thực và danh sách model mà không mở tunnel. Nếu kết nối bị từ chối, hãy giữ Basalt chạy ở cửa sổ khác và kiểm tra cổng server (mặc định 8080). Đặt `BASALT_LOCAL_PORT` nếu dùng cổng khác.
 
 | Lựa chọn | Mục đích | Cấu hình ứng dụng |
