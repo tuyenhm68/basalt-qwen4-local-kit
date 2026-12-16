@@ -23,13 +23,18 @@ span{font-size:13px;border-radius:20px;padding:6px 12px;background:#282f38}span.
 <header><b>BASALT / LOCAL KIT</b><span id="state">Connecting…</span></header>
 <h1>Control Panel</h1>
 <section>
-  <div class="bar"><h2>Local API</h2><a id="ui" target="_blank" rel="noreferrer" hidden>Open Basalt UI ↗</a></div>
+  <h2>Local API</h2>
   <p>Use the local URL on this computer or select the server’s LAN address on another device.</p>
   <div class="row"><label>Local API URL</label><code id="url"></code><button id="copyurl" disabled>Copy URL</button></div>
   <div class="row"><label for="lan">LAN API URL</label><select id="lan" disabled></select><button id="copylan" disabled>Copy LAN URL</button></div>
-  <div class="row" id="lanrow" hidden><label>Basalt UI · LAN</label><a id="lanui" target="_blank" rel="noreferrer"></a></div>
   <div class="row"><label for="model">Model ID</label><select id="model"></select><button id="copyid" disabled>Copy ID</button></div>
   <div class="row"><label>API key</label><code>•••• •••• •••• ••••</code><button id="copykey" disabled>Copy key</button></div>
+</section>
+<section>
+  <div class="bar"><h2>Basalt Admin</h2><a id="ui" target="_blank" rel="noreferrer" hidden>Open Basalt UI ↗</a></div>
+  <p>Basalt UI uses the same key as the local API. Paste it into API KEY and click Connect.</p>
+  <div class="row"><label>Admin key</label><code>•••• •••• •••• ••••</code><button id="copyadmin" disabled>Copy Admin key</button></div>
+  <div class="row" id="lanrow" hidden><label>Basalt UI · LAN</label><a id="lanui" target="_blank" rel="noreferrer"></a></div>
 </section>
 <div id="notice" role="status"></div>
 <small>Keep the private panel link and API key secret. Both URLs use the same Basalt key.</small>
@@ -60,6 +65,7 @@ function options(id, values) {
 function lock() {
   for (const button of document.querySelectorAll('button')) button.disabled = true
   el('ui').hidden = true
+  el('lanrow').hidden = true
   el('state').className = ''
 }
 async function refresh() {
@@ -76,7 +82,7 @@ async function refresh() {
     el('ui').href = new URL(urls[0]).origin
     el('ui').hidden = false
     el('copyid').disabled = !models.length
-    el('copyurl').disabled = el('copykey').disabled = false
+    el('copyurl').disabled = el('copykey').disabled = el('copyadmin').disabled = false
   } catch (err) {
     lock()
     el('state').textContent = 'Disconnected'
@@ -105,6 +111,7 @@ el('copylan').onclick = () => copy('LAN API URL', () => el('lan').value)
 el('copyurl').onclick = () => copy('Local API URL', () => el('url').textContent)
 el('copyid').onclick = () => copy('Model ID', () => el('model').value)
 el('copykey').onclick = () => copy('API key', () => request('key'))
+el('copyadmin').onclick = () => copy('Admin key', () => request('key'))
 refresh()
 </script>
 </html>
