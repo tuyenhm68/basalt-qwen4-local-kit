@@ -57,7 +57,51 @@ http.server.HTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_fo
 
 
 class Shortcuts(unittest.TestCase):
-    def test_keys_and_addresses(self):
+    @patch.object(sys, "platform", "linux")
+    @patch.dict(os.environ, {"SSH_CONNECTION": "test", "TERM": "xterm", "DISPLAY": ":0"}, clear=True)
+    def test_ssh_shortcuts(self):
+        gw = g.Gateway(None, 8080, "admin", "public", "quick")
+        url = "https://example.com/v1"
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), patch.object(output, "isatty", return_value=True), \
+                patch.object(sys.stdin, "isatty", return_value=True), patch.object(g, "copy_clipboard") as local:
+            g.show_connection("quick", url, gw.key)
+            self.assertNotIn("public", output.getvalue())
+            self.assertNotIn("\x1b]52;", output.getvalue())
+            for action, expected in [("", "public"), ("a", "admin"), ("c", url)]:
+                output.seek(0)
+                output.truncate()
+                g.handle_shortcut(action, gw, url)
+                encoded = g.base64.b64encode(expected.encode()).decode()
+                self.assertTrue(output.getvalue().startswith(f"\x1b]52;c;{encoded}\x07"))
+            with patch.object(g, "send_osc52") as send:
+                g.clipboard_check()
+                send.assert_called_once_with("Basalt-clipboard-test")
+            local.assert_not_called()
+
+    @patch.object(sys, "platform", "linux")
+    @patch.dict(os.environ, {"SSH_TTY": "test"}, clear=True)
+    def test_ssh_no_redirect(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), patch.object(sys.stdin, "isatty", return_value=True):
+            g.handle_shortcut("a", g.Gateway(None, 8080, "admin", "public", "named"), "url")
+        self.assertNotIn("\x1b]52;", output.getvalue())
+        self.assertNotIn("admin", output.getvalue())
+
+    @patch.object(g, "ssh_session", return_value=False)
+    def test_clipboard_check_uses_sample_only(self, _ssh):
+        with patch.object(g, "clipboard_commands", return_value=[["wl-copy"], ["xclip"]]), \
+                patch.object(g.shutil, "which", return_value="/usr/bin/tool"), \
+                patch.object(g.subprocess, "run") as run, contextlib.redirect_stdout(io.StringIO()):
+            run.side_effect = [g.subprocess.TimeoutExpired("wl-copy", 5), g.subprocess.CompletedProcess([], 0)]
+            g.clipboard_check()
+            self.assertEqual(run.call_count, 2)
+            for call in run.call_args_list:
+                self.assertEqual(call.kwargs["input"], b"Basalt-clipboard-test")
+
+
+    @patch.object(g, "ssh_session", return_value=False)
+    def test_keys_and_addresses(self, _ssh):
         for mode in ("quick", "named"):
             gw = g.Gateway(None, 8091, "admin-secret", "internet-secret", mode)
             capture = io.StringIO()

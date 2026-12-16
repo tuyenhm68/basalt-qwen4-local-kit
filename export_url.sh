@@ -6,6 +6,9 @@ helpers="$here"
 if [[ ! -f "$helpers/python-env.sh" ]]; then helpers="$here/ubuntu"; fi
 source "$helpers/python-env.sh"
 runtime_python "$here" 12
+if [[ ${1:-} == clipboard-check ]]; then
+    exec "$PY_BIN" -I -B "$here/internet_gateway.py" clipboard-check
+fi
 if [[ -f "$here/.basalt-config" ]]; then
     # shellcheck source=/dev/null
     source "$here/.basalt-config"

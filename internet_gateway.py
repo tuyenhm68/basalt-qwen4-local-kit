@@ -1,5 +1,6 @@
 """Opt-in Cloudflare connector and loopback inference gateway. Python 3.12+."""
 import argparse
+import base64
 import asyncio
 import contextlib
 import getpass
@@ -401,25 +402,76 @@ def read_controls(queue, loop):
         loop.call_soon_threadsafe(queue.put_nowait, line.decode(errors="ignore").strip().lower())
 
 
-def copy_clipboard(value):
+def ssh_session():
+    return sys.platform.startswith("linux") and any(
+        os.getenv(name) for name in ("SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY")
+    )
+
+
+def send_osc52(value):
+    # Only write to the active SSH terminal, never a pipe, log, or server clipboard.
+    if not (sys.stdin.isatty() and sys.stdout.isatty()) or os.getenv("TERM") == "dumb":
+        print("OSC 52 can terminal SSH tuong tac. Thu ssh -t trong Windows Terminal.", flush=True)
+        return
+    if os.getenv("TMUX") or os.getenv("STY"):
+        print("Hay thu SSH truc tiep ngoai tmux/screen de dung OSC 52.", flush=True)
+        return
+    payload = base64.b64encode(value.encode("utf-8")).decode("ascii")
+    sys.stdout.write(f"\033]52;c;{payload}\007")
+    sys.stdout.flush()
+    print("Da gui OSC 52. Terminal khong xac nhan ket qua. Hay kiem tra khi dan.", flush=True)
+
+
+def clipboard_commands():
     if os.name == "nt":
-        commands = [[str(Path(os.environ["SystemRoot"]) / "System32/clip.exe")]]
-    else:
-        commands = []
-        if os.getenv("WAYLAND_DISPLAY") and shutil.which("wl-copy"):
-            commands.append(["wl-copy"])
-        if os.getenv("DISPLAY") and shutil.which("xclip"):
-            commands.append(["xclip", "-selection", "clipboard"])
-        if os.getenv("DISPLAY") and shutil.which("xsel"):
-            commands.append(["xsel", "--clipboard", "--input"])
+        return [[str(Path(os.environ["SystemRoot"]) / "System32/clip.exe")]]
+    commands = []
+    if os.getenv("WAYLAND_DISPLAY"):
+        commands.append(["wl-copy", "--type", "text/plain;charset=utf-8"])
+    if os.getenv("DISPLAY"):
+        commands.extend([["xclip", "-selection", "clipboard"], ["xsel", "--clipboard", "--input"]])
+    return commands
+
+
+def copy_clipboard(value, *, diagnostic=False):
+    commands = clipboard_commands()
+    if not commands:
+        print("Khong co DISPLAY hoac WAYLAND_DISPLAY. Chay trong Terminal cua Ubuntu Desktop.", flush=True)
     for cmd in commands:
-        try:
-            if subprocess.run(cmd, input=value.encode("ascii"), timeout=3,
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
-                return True
-        except (OSError, subprocess.TimeoutExpired, UnicodeEncodeError):
+        name = Path(cmd[0]).name
+        if not shutil.which(cmd[0]):
+            print(f"{name}: khong tim thay trong PATH.", flush=True)
             continue
+        try:
+            # Clipboard owners can stay alive after the parent exits. Avoid PIPE for their output.
+            with (tempfile.TemporaryFile() if diagnostic else contextlib.nullcontext(subprocess.DEVNULL)) as errors:
+                result = subprocess.run(cmd, input=value.encode("ascii" if os.name == "nt" else "utf-8"),
+                                        timeout=5, stdout=subprocess.DEVNULL, stderr=errors)
+                if result.returncode == 0:
+                    if diagnostic:
+                        print(f"{name}: OK. Thu dan vao trinh soan thao van ban.")
+                    return True
+                print(f"{name}: ma loi {result.returncode}.", flush=True)
+                if diagnostic:
+                    errors.seek(0)
+                    print(errors.read(512).decode(errors="replace").strip())
+        except subprocess.TimeoutExpired:
+            print(f"{name}: qua thoi gian cho 5 giay.", flush=True)
+        except (OSError, UnicodeEncodeError) as exc:
+            print(f"{name}: {type(exc).__name__}.", flush=True)
     return False
+
+
+def clipboard_check():
+    flags = ("DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "SSH_CONNECTION", "SUDO_USER")
+    print(" ".join(f"{name}={int(bool(os.getenv(name)))}" for name in flags))
+    if ssh_session():
+        print("SSH: thu dan vao Notepad tren Windows. Ket qua mong doi: Basalt-clipboard-test")
+        return send_osc52("Basalt-clipboard-test")
+    if os.getenv("SUDO_USER"):
+        print("Thu chay lai khong dung sudo trong phien dang nhap do hoa.")
+    if not copy_clipboard("Basalt-clipboard-test", diagnostic=True):
+        raise RuntimeError("Khong ghi duoc clipboard. Kiem tra phien dang nhap va loi phia tren.")
 
 
 def lan_addresses():
@@ -436,6 +488,9 @@ def lan_addresses():
 
 
 def handle_shortcut(action, gateway, url):
+    if ssh_session() and action in ("", "a", "c"):
+        value = {"": gateway.key, "a": gateway.local_key, "c": url}[action]
+        return send_osc52(value)
     if action == "c":
         print("Da copy URL." if copy_clipboard(url) else url, flush=True)
     elif action == "r":
@@ -450,11 +505,8 @@ def handle_shortcut(action, gateway, url):
                 print("Da copy Admin API key. Chi dung cho Basalt UI noi bo.", flush=True)
             elif os.name == "nt":
                 print("Khong copy duoc Admin API key. Kiem tra clipboard Windows.", flush=True)
-            elif not (os.getenv("WAYLAND_DISPLAY") or os.getenv("DISPLAY")):
-                print("Khong co clipboard do hoa. Hay chay Export URL trong Terminal tren Ubuntu Desktop.", flush=True)
             else:
-                print("Khong copy duoc. Kiem tra phien do hoa. Neu thieu goi, chay: "
-                      "sudo apt install wl-clipboard xclip\nSau do thu lai A.", flush=True)
+                print("Khong copy duoc Admin API key. Thu: bash export_url.sh clipboard-check", flush=True)
         elif action == "k":
             print("Internet API key:", gateway.key, flush=True)
         elif action == "l":
@@ -468,7 +520,9 @@ def handle_shortcut(action, gateway, url):
 
 def show_connection(mode, url, key):
     print(f"Base URL: {url}", flush=True)
-    if mode == "quick" and sys.platform.startswith("linux") and sys.stdin.isatty() and sys.stdout.isatty():
+    if ssh_session():
+        print("SSH: Enter, A va C gui du lieu toi clipboard terminal qua OSC 52. Tranh ghi log phien.")
+    elif mode == "quick" and sys.platform.startswith("linux") and sys.stdin.isatty() and sys.stdout.isatty():
         if not os.getenv("BASALT_SHARE_KEY"):
             print("Internet API key:", key)
     print("Enter: copy Internet API key | A: copy Admin API key | C: copy URL\n"
@@ -578,12 +632,14 @@ def control(action):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", nargs="?", choices=("quick", "named", "status", "stop", "check"))
+    parser.add_argument("action", nargs="?", choices=("quick", "named", "status", "stop", "check", "clipboard-check"))
     parser.add_argument("--hostname")
     parser.add_argument("--start", action="store_true", default=os.name == "nt",
                         help="Tu khoi dong Basalt neu can (mac dinh tren Windows)")
     args = parser.parse_args()
     mode = args.action
+    if mode == "clipboard-check":
+        return clipboard_check()
     if not mode:
         choice = input("1. Quick (khong SSE)\n2. Named (SSE)\n3. Trang thai\n4. Dung\n5. Kiem tra Basalt\n0. Thoat\nChon: ").strip()
         mode = {"1": "quick", "2": "named", "3": "status", "4": "stop", "5": "check"}.get(choice)
