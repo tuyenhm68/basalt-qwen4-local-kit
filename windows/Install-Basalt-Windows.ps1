@@ -400,7 +400,8 @@ echo Basalt EXE  : "%BASALT_ROOT%\bin\basalt.exe"
 echo Model File  : "%MODEL_FILE%"
 echo Max Context : %MAX_CONTEXT% tokens
 echo PLE I/O     : %PLE_IO% (BASALT_PLE_CACHED=1)
-echo LAN Access  : http://0.0.0.0:%PORT% (API Key enabled)
+echo Direct API  : http://127.0.0.1:%PORT%/v1 - Admin API key
+echo LAN API     : [server] network - Admin API key
 echo.
 
 "%BASALT_ROOT%\bin\basalt.exe" serve "%MODEL_FILE%" --python "%BASALT_PYTHON%" ^

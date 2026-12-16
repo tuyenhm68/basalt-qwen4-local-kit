@@ -9,7 +9,7 @@ main{max-width:820px;margin:auto;padding:5vh 20px}header,footer,.row,.bar{displa
 header{justify-content:space-between}b{font:600 12px monospace;letter-spacing:2px;color:#ff975a}
 h1{font-size:clamp(28px,5vw,40px);letter-spacing:-1.5px;margin:6px 0 18px}h2{font-size:18px;margin:0}
 section{background:#191f25;border:1px solid #303840;border-radius:16px;padding:20px;margin:16px 0}
-.row{border-top:1px solid #303840;padding:12px 0}label{color:#b7c3cc}.row label{width:105px}
+.row{border-top:1px solid #303840;padding:12px 0}label{color:#b7c3cc}.row label{width:118px}
 code,select{font:14px monospace;flex:1;min-width:0;overflow-wrap:anywhere}select{background:#101418;padding:8px;border:1px solid #44505b;border-radius:7px}
 button,a{font:600 14px system-ui;background:#2a343e;color:white;padding:10px 15px;border-radius:9px;border:0;cursor:pointer;text-decoration:none}
 button:hover,a:hover{background:#43505c}button:disabled{opacity:.4;cursor:default}
@@ -22,17 +22,19 @@ span{font-size:13px;border-radius:20px;padding:6px 12px;background:#282f38}span.
 <header><b>◆ BASALT / LOCAL KIT</b><div class="bar"><span id="server">Basalt</span><span id="tunnel">Tunnel</span></div></header>
 <h1>Control Panel</h1>
 <section>
-<h2>Internet API</h2><p id="hint">Connecting to the local gateway…</p>
+<h2>API gateway · Internet key</h2><p id="hint">Connecting to the local gateway…</p>
 <div class="row"><label>Internet URL</label><code id="url"></code><button id="copyurl" aria-label="Copy Internet URL">Copy URL</button></div>
 <div class="row"><label>Local API URL</label><code id="localurl"></code><button id="copylocal" aria-label="Copy Local API URL">Copy URL</button></div>
-<small>Use the same Internet key for both URLs. For remote access to the local URL, forward port 18088 over SSH.</small>
+<small>Use the Internet key below for both gateway URLs. For remote access to the local URL, forward port 18088 over SSH.</small>
 <div class="row"><label for="models">Model ID</label><select id="models"></select><button id="copymodel">Copy ID</button></div>
-<div class="row"><label>Internet key</label><code>•••• •••• •••• ••••</code><button id="copykey">Copy key</button></div>
+<div class="row"><label>Internet key</label><code>•••• •••• •••• ••••</code><button id="copykey">Copy Internet key</button></div>
 <label><input id="save" type="checkbox"> Keep this Internet key across restarts</label>
 <br><small id="storage"></small>
 </section>
 <section>
-<h2>Local admin</h2><p>For the original Basalt dashboard only. Over SSH, forward the Basalt port first.</p>
+<h2>Direct Basalt · Admin key</h2>
+<p>Use the Admin key for the direct API, the LAN addresses listed under [server] network, and Basalt UI. Over SSH, forward the Basalt port first.</p>
+<div class="row"><label>Direct API URL</label><code id="directurl"></code><button id="copydirect" aria-label="Copy Direct API URL">Copy URL</button></div>
 <div class="row"><label>Basalt UI</label><code id="address"></code><a id="open" target="_blank" rel="noopener noreferrer">Open UI ↗</a></div>
 <div class="row"><label>Admin key</label><code>•••• •••• •••• ••••</code><button id="admin">Copy admin key</button></div>
 </section>
@@ -81,6 +83,7 @@ async function refresh(){
  if(data.url&&lastUrl&&lastUrl!==data.url)say('URL changed. Update your client with the new URL.')
  if(data.url)lastUrl=data.url
  el('url').textContent=data.url;el('address').textContent=data.admin;el('open').href=data.admin
+ el('directurl').textContent=data.admin+'/v1'
  el('server').textContent=data.models.length?'● Basalt online':'Basalt unavailable'
  el('server').className=data.models.length?'on':''
  el('tunnel').textContent=data.url?'● Tunnel active':data.reconnecting?'Reconnecting…':'Connecting'
@@ -99,14 +102,18 @@ async function refresh(){
 }
 async function copy(id){
  try{
- const value=id==='localurl'?el('localurl').textContent:id==='models'?el('models').value:await request(id)
+ const value=['localurl','directurl'].includes(id)?el(id).textContent:id==='models'?el('models').value:await request(id)
  if(id==='url'){
   el('url').textContent=value
   if(!value){say('Waiting for the new URL. Try again shortly.');return}
   lastUrl=value
  }
  if(!value)throw Error()
- await navigator.clipboard.writeText(value);say('Copied to clipboard.')
+ await navigator.clipboard.writeText(value)
+ const notices={url:'Internet URL copied. Use the Internet key.',localurl:'Local API URL copied. Use the Internet key.',
+  directurl:'Direct API URL copied. Use the Admin key.',admin:'Admin key copied for direct API and Basalt UI.',
+  key:'Internet key copied for both gateway URLs.'}
+ say(notices[id]||'Copied to clipboard.')
  }catch{say('Copy failed. Check clipboard permissions and the session.')}
 }
 async function change(action){
@@ -120,6 +127,7 @@ async function change(action){
 }
 disable(true)
 el('copyurl').onclick=()=>copy('url')
+el('copydirect').onclick=()=>copy('directurl')
 el('copylocal').onclick=()=>copy('localurl')
 el('copymodel').onclick=()=>copy('models')
 el('copykey').onclick=()=>copy('key')

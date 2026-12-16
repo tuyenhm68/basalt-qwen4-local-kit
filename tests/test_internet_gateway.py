@@ -378,6 +378,11 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
             g.announce_connection(self.gw, "second-url")
             self.gw.reconnecting = True
             g.announce_connection(self.gw, "third-url")
+        lines = out.getvalue().splitlines()
+        for address, key in ((self.gw.origin + "/v1", "Admin API key"), (g.GATEWAY + "/v1", "Internet API key"),
+                             ("first-url", "Internet API key"), ("second-url", "Internet API key")):
+            self.assertTrue(any(address in line and key in line for line in lines))
+        self.assertNotIn(self.gw.key, out.getvalue())
         for item in ("private-panel-link", "Key (Phim)", "Local API URL", "first-url", "second-url", "third-url"):
             self.assertEqual(out.getvalue().count(item), 1, item)
 

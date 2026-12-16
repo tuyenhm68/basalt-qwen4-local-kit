@@ -527,10 +527,12 @@ def announce_connection(gateway, url):
     if gateway.last_announced_url is None:
         if getattr(gateway, "panel_link", ""):
             print("Control Panel (rieng tu):", gateway.panel_link, flush=True)
-        print("Local API URL:", GATEWAY + "/v1")
+        print(f"\nDirect Basalt API (Truc tiep)  | Admin API key    | {gateway.origin}/v1")
+        print(f"Basalt UI (Quan tri)           | Admin API key    | {gateway.origin}/")
+        print(f"Local API URL (Qua gateway)    | Internet API key | {GATEWAY}/v1")
         show_connection(url)
     elif gateway.last_announced_url != url:
-        print("New Internet URL (URL Internet moi):", url, flush=True)
+        print("New Internet URL (URL moi) | Internet API key |", url, flush=True)
     elif gateway.reconnecting:
         print("Reconnected (Da ket noi lai).", flush=True)
     gateway.last_announced_url = url
@@ -540,7 +542,7 @@ def show_connection(url):
     rows = (
         ("Enter", "Sao chep Internet API key", "Copy Internet API key"),
         ("A + Enter", "Sao chep Admin API key", "Copy admin API key"),
-        ("C + Enter", "Sao chep URL API", "Copy API URL"),
+        ("C + Enter", "Sao chep URL Internet", "Copy Internet URL"),
         ("L + Enter", "Xem dia chi Basalt UI", "Show Basalt UI addresses"),
         ("P + Enter", "Xem link Control Panel", "Show private panel link"),
         ("K + Enter", "Hien Internet API key", "Show Internet API key"),
@@ -554,7 +556,7 @@ def show_connection(url):
     def row(key, label):
         return f"| {key:<10} | {label:<{width}} |"
 
-    lines = [f"Base URL: {url}", "", border, row("Key (Phim)", "Action (Chuc nang)"), border]
+    lines = [f"Internet URL (Qua Internet)    | Internet API key | {url}", "", border, row("Key (Phim)", "Action (Chuc nang)"), border]
     for key, vi, en in rows:
         label = f"{en} ({vi})"
         parts = [label] if len(label) <= width else [en, f"({vi})"]
@@ -870,6 +872,7 @@ def share(port, key):
         share_key = secrets.token_urlsafe(32)
     if share_key == key or not re.fullmatch(r"[a-zA-Z0-9_.~-]{32,128}", share_key):
         raise ValueError("Dung Internet API key rieng, 32-128 ky tu an toan cho URL.")
+    print(f"[server] ready / network = Direct Basalt API (Truc tiep) | Port {port} | Admin API key")
     print("Localhost.run: SSE. URL co the thay doi. Khong dung du lieu nhay cam.")
     CACHE.mkdir(mode=0o700, exist_ok=True)
     dependencies()
