@@ -54,7 +54,7 @@ payload = {
     "messages": [{"role": "user", "content": prompt}],
     "temperature": 0.6,
     "max_tokens": 16384,
-    "stream": os.getenv("ASK_STREAM") != "0" and not (urllib.parse.urlsplit(url).hostname or "").endswith(".trycloudflare.com"),
+    "stream": os.getenv("ASK_STREAM") != "0",
 }
 if reasoning:
     payload["reasoning_effort"] = reasoning

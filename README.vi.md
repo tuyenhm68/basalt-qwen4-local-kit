@@ -4,7 +4,7 @@
 
 Bộ cài này chạy Qwen4-35B-A3B trên máy có GPU NVIDIA. Bộ cài chọn bản Basalt và model theo GPU đầu tiên mà `nvidia-smi` liệt kê, sau đó tạo lệnh khởi động theo dung lượng VRAM. Bạn có thể dùng giao diện web, hỏi đáp từ terminal hoặc kết nối ứng dụng qua API.
 
-[Windows](#windows) · [Ubuntu](#ubuntu) · [Cloudflare](#cloudflare) · [Auto Update](#update) · [API](#api) · [Xử lý sự cố](#troubleshooting)
+[Windows](#windows) · [Ubuntu](#ubuntu) · [Localhost.run](#localhost-run) · [Auto Update](#update) · [API](#api) · [Xử lý sự cố](#troubleshooting)
 
 ## Trước khi cài
 
@@ -130,25 +130,22 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt
 bash ./download_model.sh
 ```
 
-<a id="cloudflare"></a>
-## Xuất URL qua Cloudflare
+<a id="localhost-run"></a>
+## Chia sẻ API qua Localhost.run
 
-Tính năng chia sẻ **mặc định tắt**. Trong thư mục cài đặt, nhấp đúp `Export-URL.bat` trên Windows hoặc chạy `bash export_url.sh` trên Ubuntu. Lần đầu sử dụng, script tải thư viện HTTP và [cloudflared có kiểm tra SHA-256](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.0) vào `~/.basalt-share`. Bạn không cần mở cổng trên modem.
+Tính năng chia sẻ mặc định tắt. Khi cần chia sẻ, nhấp đúp **Export-URL.bat** trên Windows hoặc chạy **`bash export_url.sh`** trên Ubuntu. Script tự khởi động Basalt nếu cần, chờ tối đa 5 phút rồi mở tunnel. Lần đầu script tải thư viện HTTP vào `~/.basalt-share`. Giữ cửa sổ này mở.
 
-Trên Windows, nhấp đúp `Export-URL.bat` rồi chọn Quick hoặc Named. Nếu Basalt chưa chạy, công cụ mở `Start-Qwen4.bat` trong cùng cửa sổ với cấu hình LAN hiện tại và chờ tối đa 5 phút. Nhấn S rồi Enter để dừng tunnel và server do công cụ khởi động. Server đã chạy từ trước vẫn hoạt động. Các mục kiểm tra, xem trạng thái và dừng không khởi động Basalt.
+Cần OpenSSH Client và kết nối đi tới localhost.run qua cổng 22. Nếu thiếu, cài OpenSSH Client trong Optional Features trên Windows hoặc chạy `sudo apt install openssh-client` trên Ubuntu. Không cần tài khoản dịch vụ hay tên miền riêng.
 
-Trên Ubuntu, chạy `bash export_url.sh` để mở thẳng Quick Tunnel. Ngoài phiên SSH, terminal tương tác hiển thị URL cùng khóa Internet vừa tạo. Nhấn **Enter** để sao chép khóa bằng `wl-copy` hoặc `xclip`, hoặc chọn khóa để sao chép thủ công. Khóa đặt sẵn chỉ hiện khi nhấn **K** rồi Enter. Tránh chia sẻ màn hình có khóa. Với Named Tunnel, dùng `bash export_url.sh named --start --hostname ai.example.com`. Script dùng lại server đang chạy hoặc khởi động Basalt như bình thường (bao gồm truy cập LAN) và chờ tối đa 5 phút. Nhấn S rồi Enter để dừng chia sẻ. Script chỉ tắt server do chính nó khởi động.
+Đợi **Base URL** xuất hiện, sau đó mở Control Panel để sao chép URL, khóa Internet và Model ID. Trong DeepSeek Harness chọn OpenAI Chat Completions và bật streaming SSE. Lệnh `localhost` vẫn được hỗ trợ nếu bạn đã lưu lệnh khởi động cũ.
 
 Chạy `bash export_url.sh check` hoặc `Export-URL.bat check` để kiểm tra xác thực và danh sách model mà không mở tunnel. Nếu kết nối bị từ chối, hãy giữ Basalt chạy ở cửa sổ khác và kiểm tra cổng server (mặc định 8080). Đặt `BASALT_LOCAL_PORT` nếu dùng cổng khác.
 
-| Lựa chọn | Mục đích | Cấu hình ứng dụng |
-|---|---|---|
-| 1. [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) | Thử nghiệm với URL tạm, không cần tên miền hay tài khoản. URL đổi sau mỗi lần khởi động. | Đặt `"stream": false`. Quick Tunnel không hỗ trợ SSE. |
-| 2. [Named Tunnel](https://developers.cloudflare.com/tunnel/get-started/) | URL cố định trên tên miền do Cloudflare quản lý. Nên dùng khi cần nhận từng phần câu trả lời. | Hỗ trợ cả `"stream": true` và phản hồi JSON thông thường. |
+[Gói miễn phí](https://localhost.run/docs) không yêu cầu tài khoản, có thể giảm tốc độ hoặc đổi tên miền. Khi URL thay đổi, hãy sao chép lại URL đã xác minh mới nhất. Chỉ cổng gateway API được chuyển tiếp. Nhà cung cấp giải mã HTTPS nên có thể đọc câu hỏi, câu trả lời và khóa Internet. Nên dùng khóa tạm để thử và tránh nội dung nhạy cảm. Launcher kiểm tra [khóa máy chủ SSH](https://localhost.run/docs/security) đã ghim và không dùng khóa SSH cá nhân. Nếu kết nối thất bại, kiểm tra OpenSSH, mạng và khởi động lại chia sẻ. Không tắt xác minh máy chủ.
 
 ### Control Panel của Local Kit
 
-Khởi động Export URL trong terminal tương tác. Sau khi xác minh đường dẫn công khai, mở **liên kết Control Panel riêng tư** in trong terminal, bao gồm cả phần sau dấu `#`. Giao diện riêng chạy tại `127.0.0.1:18089`. Ai có liên kết và truy cập được cổng này có thể lấy cả hai khóa và điều khiển phiên. Giữ kín liên kết, tránh ghi log terminal và mở lại liên kết đầy đủ sau khi tải lại trang. Không trỏ Cloudflare vào cổng này.
+Khởi động Export URL trong terminal tương tác. Sau khi xác minh đường dẫn công khai, mở **liên kết Control Panel riêng tư** in trong terminal, bao gồm cả phần sau dấu `#`. Giao diện riêng chạy tại `127.0.0.1:18089`. Ai có liên kết và truy cập được cổng này có thể lấy cả hai khóa và điều khiển phiên. Giữ kín liên kết, tránh ghi log terminal và mở lại liên kết đầy đủ sau khi tải lại trang. Không công khai cổng này.
 
 **SSH từ Windows vào Ubuntu.** Mở Windows Terminal và chuyển tiếp hai cổng trước khi chạy Export URL trên Ubuntu. Thay HOST và đường dẫn theo máy của bạn.
 
@@ -161,32 +158,24 @@ bash export_url.sh
 Mở liên kết vừa in trên trình duyệt Windows. Cổng thứ hai chỉ dùng cho **Open UI**. Thay cả hai số 8080 bằng cổng Basalt đã cấu hình. Nếu cổng đó đang bận trên Windows, bỏ phần chuyển tiếp thứ hai và tránh dùng Open UI. Kiểm tra đúng máy đích trước khi dán khóa quản trị.
 
 - Sao chép URL công khai, Model ID và khóa Internet cho ứng dụng khách. Chỉ dùng **Copy admin key** cho giao diện Basalt nội bộ. Danh sách model cập nhật mỗi 10 giây. Trạng thái tunnel dựa trên phiên kết nối đã xác minh.
-- **Keep this Internet key across restarts** mặc định tắt. Khi bật, khóa Internet hiện tại được lưu dạng văn bản thuần tại `~/.basalt-share/<installation-id>/internet.key` trong hồ sơ người dùng trên máy chủ. Hãy bảo vệ thư mục này. **Rotate Internet key** và phím **R** cập nhật cả bản đã lưu. Bỏ chọn để xóa bản đã lưu, khóa hiện tại vẫn dùng được đến hết phiên. URL Quick Tunnel vẫn thay đổi mỗi lần chạy.
+- **Keep this Internet key across restarts** mặc định tắt. Khi bật, khóa Internet hiện tại được lưu dạng văn bản thuần tại `~/.basalt-share/<installation-id>/internet.key` trong hồ sơ người dùng trên máy chủ. Hãy bảo vệ thư mục này. **Rotate Internet key** và phím **R** cập nhật cả bản đã lưu. Bỏ chọn để xóa bản đã lưu, khóa hiện tại vẫn dùng được đến hết phiên. URL Localhost.run vẫn thay đổi mỗi lần chạy.
 - `BASALT_SHARE_KEY` được ưu tiên và vô hiệu hóa quản lý khóa trên panel. Bỏ biến này để dùng lại thiết lập đã lưu. **Stop sharing** đóng panel, tunnel và server do Export URL khởi động.
 - Panel dùng gateway của Local Kit và `/v1/models` có xác thực, giữ nguyên mã nguồn và cơ chế cập nhật Basalt. Bảng GPU phía trên vẫn áp dụng. Bộ cài Ubuntu chưa có cấu hình RTX 40. Nếu cổng 18089 bận, các phím tắt terminal vẫn hoạt động.
 
-### Thiết lập Named Tunnel
-
-1. Trong bảng điều khiển Cloudflare, tạo **một tunnel riêng** dùng trình kết nối cloudflared. Chỉ dùng tunnel do bạn quản lý vì cấu hình từ xa quyết định dịch vụ nội bộ nào Cloudflare có thể truy cập.
-2. Thêm tuyến **Published application**, ví dụ `ai.example.com`. Chọn **HTTP** rồi nhập `127.0.0.1:18088` vào ô dịch vụ. Để trống đường dẫn. **Tuyệt đối không trỏ tới cổng 8080 của Basalt** vì sẽ bỏ qua gateway và làm lộ giao diện quản trị.
-3. Chỉ sao chép token của tunnel trong lệnh thiết lập do Cloudflare cung cấp. Bộ công cụ sẽ tự chạy cloudflared. Trên Windows chọn mục 2, nhập tên miền không kèm giao thức hoặc đường dẫn, rồi dán token vào ô nhập ẩn. Giữ token trên máy chủ.
-4. Đợi dòng **Base URL**. Script gửi yêu cầu không kèm khóa và kiểm tra mã nhận diện riêng trong phản hồi để xác nhận đúng gateway. Chuyển hướng, trang đăng nhập Cloudflare Access và thử thách trình duyệt sẽ chặn bước kiểm tra này.
-
 ### Kết nối và dừng chia sẻ
 
-Trong cả Quick và Named, nhấn **Enter** để sao chép khóa Internet. Với các phím khác, gõ chữ rồi nhấn Enter. **A** sao chép khóa quản trị nội bộ mà không hiện khóa trên màn hình. **L** liệt kê địa chỉ Basalt UI trên máy và các địa chỉ LAN có thể dùng. Chỉ dùng khóa quản trị với Basalt UI nội bộ của bạn. **C** sao chép URL công khai. **K** hiện khóa Internet. **R** chỉ đổi khóa Internet. **S** dừng chia sẻ. Ubuntu cần phiên đồ họa có `wl-copy` hoặc `xclip` để sao chép vào clipboard. Bạn cũng có thể dùng `Stop-Export.bat` hoặc `bash stop_export.sh` trong cùng thư mục cài.
+Nhấn **Enter** để sao chép khóa Internet. Với các phím khác, gõ chữ rồi nhấn Enter. **A** sao chép khóa quản trị nội bộ mà không hiện khóa trên màn hình. **L** liệt kê địa chỉ Basalt UI trên máy và các địa chỉ LAN có thể dùng. Chỉ dùng khóa quản trị với Basalt UI nội bộ của bạn. **C** sao chép URL công khai. **K** hiện khóa Internet. **R** chỉ đổi khóa Internet. **S** dừng chia sẻ. Ubuntu cần phiên đồ họa có `wl-copy` hoặc `xclip` để sao chép vào clipboard. Bạn cũng có thể dùng `Stop-Export.bat` hoặc `bash stop_export.sh` trong cùng thư mục cài.
 
 **SSH từ Windows Terminal.** Kết nối SSH trực tiếp, ngoài tmux hoặc screen. Chạy `bash export_url.sh clipboard-check` rồi dán vào Notepad. Nếu thấy `Basalt-clipboard-test`, chạy `bash export_url.sh`. Nhấn **Enter** để sao chép khóa Internet, **A** rồi Enter để sao chép khóa quản trị, **C** rồi Enter để sao chép URL. Các phím này gửi OSC 52 tới terminal trên Windows, không cần công cụ đồ họa Ubuntu. Khi khởi động qua SSH, khóa Internet được ẩn. Chỉ dùng terminal tin cậy và tắt ghi log phiên. OSC 52 không xác nhận kết quả nên hãy thử bằng chuỗi mẫu trước khi dùng khóa thật.
 
 **Ubuntu Desktop.** Bộ cài Ubuntu thử cài công cụ clipboard phù hợp với phiên đồ họa. Nếu đã cài Basalt, chạy `sudo apt install wl-clipboard xclip` trong cửa sổ khác rồi thử lại **A**. X11 cũng hỗ trợ `xsel`. Phiên SSH không có giao diện đồ họa không truy cập được clipboard của desktop. Chạy `bash export_url.sh clipboard-check` để ghi đè clipboard bằng chuỗi mẫu `Basalt-clipboard-test` và kiểm tra phiên đồ họa. Lệnh này không đọc cấu hình Basalt hay mở tunnel.
 
-Trong ứng dụng tương thích OpenAI, nhập Base URL hiển thị, gồm cả `/v1`. Dùng **khóa Internet** làm API key. Giữ kín khóa Basalt nội bộ và token Cloudflare. Gọi `GET /v1/models` để lấy tên model. Khi dùng `ask` từ xa, đặt `ASK_URL` thành địa chỉ đầy đủ kết thúc bằng `/v1/chat/completions` và `ASK_KEY` thành khóa Internet. Cả hai script tự tắt streaming cho Quick Tunnel. Có thể đặt `ASK_STREAM=0` để dùng JSON ở địa chỉ khác.
+Trong ứng dụng tương thích OpenAI, nhập Base URL hiển thị, gồm cả `/v1`. Dùng **khóa Internet** làm API key. Giữ kín khóa Basalt nội bộ. Gọi `GET /v1/models` để lấy tên model. Khi dùng `ask` từ xa, đặt `ASK_URL` thành địa chỉ đầy đủ kết thúc bằng `/v1/chat/completions` và `ASK_KEY` thành khóa Internet. Đặt `ASK_STREAM=0` nếu muốn tắt streaming.
 
-- Có thể chạy trực tiếp `Export-URL.bat quick`, `Export-URL.bat named --hostname ai.example.com`, `bash export_url.sh quick` hoặc `bash export_url.sh named --hostname ai.example.com`. Thay `quick` bằng `status` để xem trạng thái hoặc `stop` để dừng.
-- Theo mặc định, mỗi lần khởi động tạo một khóa Internet ngẫu nhiên. Khi tự động hóa, cung cấp `BASALT_SHARE_KEY` (32–128 ký tự ngẫu nhiên gồm chữ và số ASCII hoặc `_.~-`). Named cần thêm `BASALT_SHARE_HOST` và `TUNNEL_TOKEN`. Nên lấy thông tin bí mật từ trình quản lý khóa. Đổi khóa trong terminal không sửa biến môi trường.
+- Dùng `bash export_url.sh status` hoặc `Export-URL.bat status` để xem URL hiện tại. Thay `status` bằng `stop` để dừng.
+- Khi tự động hóa, đặt `BASALT_SHARE_KEY` bằng trình quản lý khóa (32–128 ký tự ngẫu nhiên gồm chữ, số hoặc `_.~-`).
 - Script đọc cổng và khóa nội bộ từ bản cài. Nếu dùng cấu hình riêng, đặt `BASALT_LOCAL_PORT` và `BASALT_LOCAL_KEY`. Basalt phải từ chối yêu cầu thiếu khóa. Mỗi máy chỉ chạy một gateway tại `127.0.0.1:18088` cùng lúc.
 - Chỉ chuyển tiếp `GET /v1/models` và các yêu cầu JSON `POST` tới `/v1/chat/completions`, `/v1/messages`, `/v1/responses`. Dùng `Authorization: Bearer <khóa-internet>` hoặc `x-api-key`. Gateway chặn trang quản trị, log và các đường dẫn khác. Nếu server bật Vision, gửi ảnh dạng base64 trực tiếp. Giới hạn 16 MiB mỗi yêu cầu, tối đa hai yêu cầu đồng thời và 60 yêu cầu mỗi phút cho toàn gateway.
-- Cloudflare giải mã HTTPS tại hạ tầng của họ. Chỉ chia sẻ với người tin cậy. Cấu hình truy cập LAN hiện tại giữ nguyên. Gateway gửi tín hiệu giữ kết nối [SSE](https://developers.cloudflare.com/tunnel/troubleshooting/) khi xử lý prompt dài. Yêu cầu không dùng streaming vẫn có thể gặp [HTTP 524](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-524/).
 
 <a id="update"></a>
 ## Auto Update

@@ -1,4 +1,4 @@
-"""Local-only integration tests. No Cloudflare account, GPU or public URL."""
+"""Local-only integration tests. No external account, GPU or public URL."""
 import asyncio
 import contextlib
 import io
@@ -48,8 +48,8 @@ http.server.HTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_fo
 
             with patch.object(g, "ROOT", root), patch.dict(os.environ, TEST_PYTHON=sys.executable,
                     BASALT_LOCAL_PORT="", BASALT_LOCAL_KEY=""), patch.object(g, "share", side_effect=verify) as share:
-                for mode in ("quick", "named"):
-                    with patch.object(sys, "argv", ["gateway", mode]):
+                for options in ([], ["localhost"]):
+                    with patch.object(sys, "argv", ["gateway", *options]):
                         g.main()
                     with self.assertRaises(g.ServerOffline):
                         g.check_server(port, "private")
@@ -65,12 +65,12 @@ class Shortcuts(unittest.TestCase):
     @patch.object(sys, "platform", "linux")
     @patch.dict(os.environ, {"SSH_CONNECTION": "test", "TERM": "xterm", "DISPLAY": ":0"}, clear=True)
     def test_ssh_shortcuts(self):
-        gw = g.Gateway(None, 8080, "admin", "public", "quick")
+        gw = g.Gateway(None, 8080, "admin", "public")
         url = "https://example.com/v1"
         output = io.StringIO()
         with contextlib.redirect_stdout(output), patch.object(output, "isatty", return_value=True), \
                 patch.object(sys.stdin, "isatty", return_value=True), patch.object(g, "copy_clipboard") as local:
-            g.show_connection("quick", url, gw.key)
+            g.show_connection(url)
             self.assertNotIn("public", output.getvalue())
             self.assertNotIn("\x1b]52;", output.getvalue())
             for action, expected in [("", "public"), ("a", "admin"), ("c", url)]:
@@ -89,7 +89,7 @@ class Shortcuts(unittest.TestCase):
     def test_ssh_no_redirect(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output), patch.object(sys.stdin, "isatty", return_value=True):
-            g.handle_shortcut("a", g.Gateway(None, 8080, "admin", "public", "named"), "url")
+            g.handle_shortcut("a", g.Gateway(None, 8080, "admin", "public"), "url")
         self.assertNotIn("\x1b]52;", output.getvalue())
         self.assertNotIn("admin", output.getvalue())
 
@@ -107,30 +107,29 @@ class Shortcuts(unittest.TestCase):
 
     @patch.object(g, "ssh_session", return_value=False)
     def test_keys_and_addresses(self, _ssh):
-        for mode in ("quick", "named"):
-            gw = g.Gateway(None, 8091, "admin-secret", "internet-secret", mode)
-            capture = io.StringIO()
-            with contextlib.redirect_stdout(capture), patch.object(capture, "isatty", return_value=True), \
-                    patch.object(sys.stdin, "isatty", return_value=True), \
-                    patch.object(g, "lan_addresses", return_value=["192.168.1.9"]), \
-                    patch.object(g, "copy_clipboard", return_value=True) as copy:
-                def press(action):
-                    g.handle_shortcut(action, gw, "https://example.com/v1")
-                press("")
-                copy.assert_called_with("internet-secret")
-                press("c")
-                copy.assert_called_with("https://example.com/v1")
-                press("l")
-                press("r")
-                self.assertNotEqual(gw.key, "internet-secret")
-                press("a")
-                copy.assert_called_with("admin-secret")
-                copy.return_value = False
-                press("a")
-                press("k")
-            self.assertIn("http://192.168.1.9:8091", capture.getvalue())
-            self.assertIn(gw.key, capture.getvalue())
-            self.assertNotIn("admin-secret", capture.getvalue())
+        gw = g.Gateway(None, 8091, "admin-secret", "internet-secret")
+        capture = io.StringIO()
+        with contextlib.redirect_stdout(capture), patch.object(capture, "isatty", return_value=True), \
+                patch.object(sys.stdin, "isatty", return_value=True), \
+                patch.object(g, "lan_addresses", return_value=["192.168.1.9"]), \
+                patch.object(g, "copy_clipboard", return_value=True) as copy:
+            def press(action):
+                g.handle_shortcut(action, gw, "https://example.com/v1")
+            press("")
+            copy.assert_called_with("internet-secret")
+            press("c")
+            copy.assert_called_with("https://example.com/v1")
+            press("l")
+            press("r")
+            self.assertNotEqual(gw.key, "internet-secret")
+            press("a")
+            copy.assert_called_with("admin-secret")
+            copy.return_value = False
+            press("a")
+            press("k")
+        self.assertIn("http://192.168.1.9:8091", capture.getvalue())
+        self.assertIn(gw.key, capture.getvalue())
+        self.assertNotIn("admin-secret", capture.getvalue())
 
 
 class Sharing(unittest.IsolatedAsyncioTestCase):
@@ -176,7 +175,7 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(self.server.close)
         self.client = ClientSession()
         self.addAsyncCleanup(self.client.close)
-        self.gw = g.Gateway(self.client, self.server.port, "private", "x"*40, "named")
+        self.gw = g.Gateway(self.client, self.server.port, "private", "x"*40)
         public = web.Application(client_max_size=g.MAX_BODY+1)
         public.router.add_route("*", "/{rest:.*}", self.gw.handle)
         self.public = TestServer(public)
@@ -203,14 +202,17 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("private", str(status))
             self.assertNotIn(self.gw.key, str(status))
             self.assertEqual(await (await post("admin")).json(), "private")
+            self.assertEqual(await (await post("url")).json(), self.gw.public_url)
+            self.gw.public_url = ""
+            self.assertEqual(await (await post("url")).json(), "")
             original = await (await post("key")).json()
             self.assertFalse(g.saved_key())
             self.assertEqual((await post("save")).status, 200)
             self.assertEqual(g.saved_key(), original)
-            with patch.object(g, "dependencies"), patch.object(g, "connector"), \
+            with patch.object(g, "dependencies"), patch.object(g, "ssh_binary"), \
                     patch.object(g, "serve", new=AsyncMock()) as serve:
-                await asyncio.to_thread(g.share, "quick", None, self.server.port, "private")
-                self.assertEqual(serve.call_args.args[5], original)
+                await asyncio.to_thread(g.share, self.server.port, "private")
+                self.assertEqual(serve.call_args.args[2], original)
             await post("rotate")
             self.assertNotEqual(g.saved_key(), original)
             self.assertEqual(g.saved_key(), self.gw.key)
@@ -242,10 +244,9 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
         async with self.client.get(url, headers=self.auth) as r:
             self.assertEqual(r.status, 401)
 
-    async def test_quick(self):
-        self.gw.mode = "quick"
+    async def test_json_validation_and_limits(self):
         url = self.public.make_url("/v1/chat/completions")
-        for data in ({"stream": True}, {"stream": "false"}, {"image_url": {"url": "file:///demo"}},
+        for data in ({"stream": "false"}, {"image_url": {"url": "file:///demo"}},
                      {"type": "image", "source": {"path": "/tmp/demo"}},
                      {"file_url": "https://example.invalid"}, {"type": "video", "source": "local.mp4"}):
             async with self.client.post(url, headers=self.auth, json=data) as r:
@@ -263,7 +264,7 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
         async with self.client.post(url, json={}, headers=self.auth) as r:
             self.assertEqual(r.status, 429)
 
-    async def test_named(self):
+    async def test_localhost_stream(self):
         url = self.public.make_url("/v1/chat/completions")
         with patch.object(g, "HEARTBEAT", .015):
             for fail in (False, True):
@@ -278,6 +279,27 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
                         self.assertIn(": keep-alive", body)
                         self.assertIn("data: [DONE]", body)
 
+    async def test_localhost_rotation(self):
+        proc = AsyncMock()
+        proc.stdout = asyncio.StreamReader()
+        for domain in ("admin.localhost.run", "bad.app.lhr.life.invalid", "one.app.lhr.life", "two.lhr.life"):
+            proc.stdout.feed_data(f"https://{domain}\r\n".encode())
+        proc.stdout.feed_eof()
+        urls = asyncio.Queue()
+        await g.read_connector(proc, urls)
+        self.assertEqual(urls.get_nowait(), "https://one.app.lhr.life")
+        self.assertEqual(urls.get_nowait(), "https://two.lhr.life")
+        self.assertTrue(urls.empty())
+        with tempfile.TemporaryDirectory() as tmp:
+            args, env = g.tunnel_command("ssh", Path(tmp))
+            self.assertIn("80:127.0.0.1:18088", args)
+            self.assertIn("StrictHostKeyChecking=yes", args)
+            self.assertIn("IdentityFile=none", args)
+            self.assertNotIn("BASALT_LOCAL_KEY", env)
+            if g.shutil.which("ssh"):
+                result = g.subprocess.run(["ssh", "-G", *args[1:]], env=env, capture_output=True, timeout=5)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
     async def test_verification(self):
         proc = AsyncMock()
         proc.returncode = 0
@@ -291,46 +313,34 @@ class Sharing(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(await g.verify_route("https://test.invalid/v1", "demo"))
 
     async def test_real_listener(self):
-        async def local_only(gateway, binary, host, token):
+        async def local_only(gateway, binary):
             async with self.client.get(g.GATEWAY + "/v1/models", headers=self.auth) as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual((await response.json())["data"][0]["id"], "test")
         with patch.object(g, "tunnel", local_only):
-            await g.serve("quick", "", "", self.server.port, "private", self.gw.key, None)
+            await g.serve(self.server.port, "private", self.gw.key, None)
 
     async def test_connector(self):
-        for bad in ("http://evil.example", "bad/path", "localhost", "-x.example"):
-            with self.assertRaises(ValueError):
-                g.hostname(bad)
-        for mode in ("quick", "named"):
-            with tempfile.TemporaryDirectory() as tmp:
-                state = Path(tmp)
-                host = "ai.example.org" if mode == "named" else ""
-                self.gw.mode = mode
-                proc = AsyncMock()
-                proc.stdout = asyncio.StreamReader()
-                proc.stdout.feed_data(b" | https://demo-test.trycloudflare.com |\n")
-                proc.stdout.feed_eof()
-                proc.returncode = None
-                from unittest.mock import Mock
-                proc.terminate = Mock()
-                async def probe(url, nonce):
-                    self.assertEqual(url, "https://" + (host or "demo-test.trycloudflare.com") + "/v1")
-                    (state / "stop").touch()
-                    return nonce == self.gw.probe
-                capture = io.StringIO()
-                with patch.object(g, "STATE", state), patch.object(g, "verify_route", probe), \
-                     patch.object(g.asyncio, "create_subprocess_exec", return_value=proc) as spawn, \
-                     patch.object(sys.stdin, "isatty", return_value=False), contextlib.redirect_stdout(capture):
-                    await asyncio.wait_for(g.tunnel(self.gw, Path("cloudflared"), host, "secret-token"), 5)
-                self.assertNotIn("secret-token", str(spawn.call_args.args) + capture.getvalue())
-                if mode == "quick":
-                    self.assertIn(g.GATEWAY, spawn.call_args.args)
-                    self.assertNotIn("TUNNEL_TOKEN", spawn.call_args.kwargs["env"])
-                else:
-                    self.assertEqual(spawn.call_args.kwargs["env"]["TUNNEL_TOKEN"], "secret-token")
-                proc.terminate.assert_called_once()
-                self.assertFalse((state / "status").exists())
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            proc = AsyncMock()
+            proc.stdout = asyncio.StreamReader()
+            proc.stdout.feed_data(b"test.app.lhr.life tunneled, https://test.app.lhr.life\r\n")
+            proc.stdout.feed_eof()
+            proc.returncode = None
+            from unittest.mock import Mock
+            proc.terminate = Mock()
+            async def probe(url, nonce):
+                self.assertEqual(url, "https://test.app.lhr.life/v1")
+                (state / "stop").touch()
+                return nonce == self.gw.probe
+            with patch.object(g, "STATE", state), patch.object(g, "verify_route", probe), \
+                    patch.object(g.asyncio, "create_subprocess_exec", return_value=proc) as spawn, \
+                    patch.object(sys.stdin, "isatty", return_value=False):
+                await asyncio.wait_for(g.tunnel(self.gw, Path("ssh")), 5)
+            self.assertIn("80:127.0.0.1:18088", spawn.call_args.args)
+            proc.terminate.assert_called_once()
+            self.assertFalse((state / "status").exists())
 
 
 if __name__ == "__main__":

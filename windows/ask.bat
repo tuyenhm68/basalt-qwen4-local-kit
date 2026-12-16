@@ -55,7 +55,7 @@ $Body = @{
     messages    = @( @{ role = "user"; content = $Raw } )
     temperature = 0.6
     max_tokens  = 16384
-    stream      = ($env:ASK_STREAM -ne '0' -and ([uri]$Url).Host -notlike '*.trycloudflare.com')
+    stream      = ($env:ASK_STREAM -ne '0')
 }
 if ($Reasoning) { $Body["reasoning_effort"] = $Reasoning }
 

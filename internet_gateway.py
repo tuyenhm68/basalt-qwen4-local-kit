@@ -1,9 +1,8 @@
-"""Opt-in Cloudflare connector and loopback inference gateway. Python 3.12+."""
+"""Opt-in Localhost.run connector and loopback inference gateway. Python 3.12+."""
 import argparse
 import base64
 import asyncio
 import contextlib
-import getpass
 import hashlib
 import hmac
 import http.client
@@ -27,11 +26,6 @@ ROOT = Path(__file__).resolve().parent
 CACHE = Path.home() / ".basalt-share"
 STATE = CACHE / hashlib.sha256(os.fsencode(ROOT)).hexdigest()[:20]
 GATEWAY = "http://127.0.0.1:18088"
-VERSION = "2026.12.0"
-DIGESTS = {
-    "cloudflared-linux-amd64": "55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef",
-    "cloudflared-windows-amd64.exe": "d0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba",
-}
 ROUTES = {"/v1/models": "GET", "/v1/chat/completions": "POST",
           "/v1/messages": "POST", "/v1/responses": "POST"}
 MAX_BODY = 16 * 1024 * 1024
@@ -44,7 +38,7 @@ def dependencies():
     if not target.exists():
         with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
             env = dict(os.environ, PIP_CONFIG_FILE=os.devnull)
-            for name in ("BASALT_SHARE_KEY", "BASALT_LOCAL_KEY", "TUNNEL_TOKEN"):
+            for name in ("BASALT_SHARE_KEY", "BASALT_LOCAL_KEY"):
                 env.pop(name, None)
             subprocess.run([sys.executable, "-I", "-m", "pip", "--isolated", "--disable-pip-version-check",
                             "--no-input", "install", "--only-binary=:all:", "--target",
@@ -56,28 +50,6 @@ def dependencies():
 
 def curl():
     return str(Path(os.environ["SystemRoot"]) / "System32/curl.exe") if os.name == "nt" else "/usr/bin/curl"
-
-
-def connector():
-    asset = "cloudflared-windows-amd64.exe" if os.name == "nt" else "cloudflared-linux-amd64"
-    path = CACHE / (VERSION + "-" + asset)
-
-    def verified(file):
-        with file.open("rb") as stream:
-            return hashlib.file_digest(stream, "sha256").hexdigest() == DIGESTS[asset]
-
-    if not path.is_file() or not verified(path):
-        print("Dang tai cloudflared", VERSION, flush=True)
-        url = f"https://github.com/cloudflare/cloudflared/releases/download/{VERSION}/{asset}"
-        with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
-            part = Path(tmp) / asset
-            subprocess.run([curl(), "-q", "--proto", "=https", "-fsSL", "--connect-timeout", "15",
-                            "--max-time", "180", "--retry", "2", "-o", str(part), url], check=True)
-            if not verified(part):
-                raise RuntimeError("Sai SHA-256 cua cloudflared.")
-            part.chmod(0o700)
-            part.replace(path)
-    return path
 
 
 def local_settings():
@@ -132,8 +104,7 @@ def local_server(port, key, start):
         command = ["bash", str(launcher)]
         options = {"start_new_session": True}
     env = os.environ.copy()
-    for name in ("TUNNEL_TOKEN", "BASALT_SHARE_KEY"):
-        env.pop(name, None)
+    env.pop("BASALT_SHARE_KEY", None)
     env["PORT"] = str(port)
     print(f"Dang khoi dong Basalt tren cong {port}...", flush=True)
     child = subprocess.Popen(command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, **options)
@@ -221,13 +192,15 @@ def external_media(obj):
 
 
 class Gateway:
-    def __init__(self, session, port, local_key, public_key, mode):
+    def __init__(self, session, port, local_key, public_key):
         self.session = session
         self.port = port
         self.origin = f"http://127.0.0.1:{port}"
         self.local_key = local_key
         self.key = public_key
-        self.mode = mode
+        self.stop_requested = False
+        self.controls = asyncio.Queue()
+        self.reading_controls = False
         self.probe = secrets.token_hex(16)
         self.active = 0
         self.allowed = 60
@@ -272,8 +245,6 @@ class Gateway:
             except (ValueError, RecursionError, TimeoutError):
                 return web.json_response({"error": {"message": "Invalid JSON or external media. Use inline data."}}, status=400)
             streaming = obj.get("stream", False)
-            if streaming and self.mode == "quick":
-                return web.json_response({"error": {"message": "Quick Tunnel requires stream=false. Use Named Tunnel for SSE."}}, status=400)
         headers = {"Authorization": "Bearer " + self.local_key, "Content-Type": "application/json"}
         if path == "/v1/messages":
             headers["anthropic-version"] = request.headers.get("anthropic-version", "2023-06-01")
@@ -350,33 +321,35 @@ class Gateway:
         return response
 
 
-def hostname(value):
-    name = value.strip().lower()
-    if len(name) > 253 or "." not in name or not name.split(".")[-1].isalpha() or any(
-            not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in name.split(".")):
-        raise ValueError("Nhap hostname, vi du ai.example.com (khong co https:// hoac /v1).")
-    return name
-
-
-def tunnel_command(binary, mode, token, config):
-    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(
-        ("BASALT_", "TUNNEL_", "API_KEY", "MY_API_KEY", "ASK_KEY", "CLOUDFLARE_"))}
-    args = [str(binary), "tunnel", "--no-autoupdate", "--config", str(config),
-            "--metrics", "127.0.0.1:0"]
-    if mode == "quick":
-        args += ["--url", GATEWAY]
-    else:
-        args.append("run")
-        env["TUNNEL_TOKEN"] = token
-    return args, env
+def tunnel_command(binary, directory):
+    env = {k: v for k, v in os.environ.items() if k.upper() in
+           ("PATH", "SYSTEMROOT", "PROGRAMDATA", "WINDIR", "USERPROFILE", "HOME", "TEMP", "TMP", "LANG")}
+    # ED25519 fingerprint checked against https://localhost.run/docs/security
+    hosts = directory / "localhost-run.hosts"
+    hosts.write_text("localhost.run ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILVqOuSMnyeGDVO1lG6EaG5In/dXABCchhmHKkuRU2s9\n",
+                     encoding="ascii")
+    return [str(binary), "-F", "none", "-T", "-o", "BatchMode=yes", "-o", "IdentityAgent=none",
+            "-o", "IdentitiesOnly=yes", "-o", "IdentityFile=none", "-o", "ConnectTimeout=15",
+            "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3", "-o", "ExitOnForwardFailure=yes",
+            "-o", "StrictHostKeyChecking=yes", "-o", "GlobalKnownHostsFile=none",
+            "-o", f'UserKnownHostsFile="{hosts.as_posix()}"', "-o", "HostKeyAlgorithms=ssh-ed25519",
+            "-R", "80:127.0.0.1:18088", "nokey@localhost.run"], env
 
 
 async def read_connector(proc, urls):
-    # Connector output may contain credentials. Never echo it or write it to a log.
+    # Never echo connector output. Ignore banners and unrelated URLs.
+    pattern = rb"https://[a-z0-9-]+\.(?:app\.)?lhr\.life(?=[\s/]|$)"
     async for line in proc.stdout:
-        match = re.search(rb"https://[a-z0-9-]+\.trycloudflare\.com\b", line)
-        if match and not urls.done():
-            urls.set_result(match[0].decode())
+        match = re.search(pattern, line)
+        if match:
+            urls.put_nowait(match[0].decode())
+
+
+def ssh_binary():
+    binary = shutil.which("ssh")
+    if not binary:
+        raise RuntimeError("Can OpenSSH Client (Ubuntu: sudo apt install openssh-client).")
+    return binary
 
 
 async def verify_route(url, probe):
@@ -522,13 +495,10 @@ def handle_shortcut(action, gateway, url):
                 print("Khong tim thay IPv4 LAN. Kiem tra ipconfig hoac ip addr.", flush=True)
 
 
-def show_connection(mode, url, key):
+def show_connection(url):
     print(f"Base URL: {url}", flush=True)
     if ssh_session():
         print("SSH: Enter, A va C gui du lieu toi clipboard terminal qua OSC 52. Tranh ghi log phien.")
-    elif mode == "quick" and sys.platform.startswith("linux") and sys.stdin.isatty() and sys.stdout.isatty():
-        if not os.getenv("BASALT_SHARE_KEY") and not saved_key():
-            print("Internet API key:", key)
     print("Enter: copy Internet API key | A: copy Admin API key | C: copy URL\n"
           "L: xem dia chi Basalt UI | K: xem Internet key | R: doi Internet key | S: dung\n"
           "Nhan Enter sau moi chu cai.", flush=True)
@@ -590,11 +560,14 @@ def panel_app(gateway, token):
         action = request.match_info["action"]
         def reply(data):
             return web.json_response(data, headers=headers)
+        if action == "url":
+            return reply(gateway.public_url)
         if action == "admin":
             return reply(gateway.local_key)
         if action == "key":
             return reply(gateway.key)
         if action == "stop":
+            gateway.stop_requested = True
             (STATE / "stop").touch()
             return reply(True)
         external = bool(os.getenv("BASALT_SHARE_KEY"))
@@ -618,7 +591,7 @@ def panel_app(gateway, token):
                               if isinstance(item, dict) and isinstance(item.get("id"), str)]
         except (ClientError, TimeoutError, ValueError, TypeError, AttributeError):
             pass
-        return reply(dict(models=models, mode=gateway.mode, url=gateway.public_url,
+        return reply(dict(models=models, url=gateway.public_url,
                           admin=gateway.origin, external=external, saved=not external and bool(saved_key())))
 
     app.router.add_get("/", dispatch, allow_head=False)
@@ -648,12 +621,12 @@ async def control_panel(gateway):
             await runner.cleanup()
 
 
-async def serve(mode, host, token, port, key, share_key, binary):
+async def serve(port, key, share_key, binary):
     from aiohttp import ClientSession, ClientTimeout, DummyCookieJar, web
     logging.getLogger("aiohttp.server").disabled = True
     async with ClientSession(timeout=ClientTimeout(total=None, sock_connect=8, sock_read=1800),
                              cookie_jar=DummyCookieJar(), read_bufsize=MAX_BODY) as session:
-        gateway = Gateway(session, port, key, share_key, mode)
+        gateway = Gateway(session, port, key, share_key)
         app = web.Application(client_max_size=MAX_BODY + 1)
         app.router.add_route("*", "/{rest:.*}", gateway.handle)
         runner = web.AppRunner(app, access_log=None, auto_decompress=False, handler_cancellation=True,
@@ -662,52 +635,59 @@ async def serve(mode, host, token, port, key, share_key, binary):
         try:
             await web.TCPSite(runner, "127.0.0.1", 18088).start()
             async with control_panel(gateway):
-                await tunnel(gateway, binary, host, token)
+                await tunnel(gateway, binary)
         finally:
             await runner.cleanup()
 
 
-async def tunnel(gateway, binary, host, token):
+async def tunnel(gateway, binary):
     STATE.mkdir(mode=0o700, exist_ok=True)
     stop = STATE / "stop"
     status = STATE / "status"
     stop.unlink(missing_ok=True)
     status.unlink(missing_ok=True)
-    config = STATE / "connector.yml"
-    config.write_text("no-autoupdate: true\n")
-    args, env = tunnel_command(binary, gateway.mode, token, config)
+    args, env = tunnel_command(binary, STATE)
     proc = await asyncio.create_subprocess_exec(*args, env=env, stdin=subprocess.DEVNULL,
                                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     loop = asyncio.get_running_loop()
-    urls = loop.create_future()
+    urls = asyncio.Queue()
     reader = asyncio.create_task(read_connector(proc, urls))
-    controls = asyncio.Queue()
+    controls = gateway.controls
     ready = None
-    url = "https://" + host + "/v1" if host else ""
+    url = ""
     try:
-        print("Dang kiem tra ket noi Cloudflare...", flush=True)
+        print("Dang kiem tra Localhost.run...", flush=True)
         deadline = loop.time() + 100
         status.write_text("Dang ket noi")
         touched = loop.time()
-        while not stop.exists():
+        while not stop.exists() and not gateway.stop_requested:
             if loop.time() - touched >= 5:
                 status.touch()
                 touched = loop.time()
             if proc.returncode is not None:
-                raise RuntimeError(f"cloudflared da dung ({proc.returncode}). Kiem tra mang, cau hinh va token.")
-            if not url and urls.done():
-                url = urls.result() + "/v1"
+                raise RuntimeError(f"Localhost.run da dung ({proc.returncode}). Kiem tra mang va dich vu.")
+            while not urls.empty():
+                candidate = urls.get_nowait() + "/v1"
+                if candidate != url:
+                    if ready:
+                        print("Localhost.run da doi URL. Cap nhat Base URL trong ung dung sau khi xac minh.", flush=True)
+                    url = candidate
+                    gateway.public_url = ""
+                    ready = False
+                    status.write_text("Dang ket noi")
+                    deadline = loop.time() + 100
             if not ready:
                 if loop.time() >= deadline:
                     raise RuntimeError("Khong xac minh duoc URL. Kiem tra DNS, token va dich vu " + GATEWAY)
-                if url and await verify_route(url, gateway.probe):
+                if url and await verify_route(url, gateway.probe) and urls.empty():
                     ready = True
                     gateway.public_url = url
                     status.write_text(url)
                     if getattr(gateway, "panel_link", ""):
                         print("Control Panel (rieng tu):", gateway.panel_link, flush=True)
-                    show_connection(gateway.mode, url, gateway.key)
-                    if sys.stdin.isatty():
+                    show_connection(url)
+                    if sys.stdin.isatty() and not gateway.reading_controls:
+                        gateway.reading_controls = True
                         threading.Thread(target=read_controls, args=(controls, loop), daemon=True).start()
                 else:
                     await asyncio.sleep(1)
@@ -734,6 +714,8 @@ async def tunnel(gateway, binary, host, token):
         reader.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await reader
+        if stop.exists():
+            gateway.stop_requested = True
         status.unlink(missing_ok=True)
         stop.unlink(missing_ok=True)
 
@@ -757,23 +739,15 @@ def control(action):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", nargs="?", choices=("quick", "named", "status", "stop", "check", "clipboard-check"))
-    parser.add_argument("--hostname")
+    parser.add_argument("action", nargs="?", default="localhost", choices=("localhost", "status", "stop", "check", "clipboard-check"))
     parser.add_argument("--start", action="store_true", default=os.name == "nt",
                         help="Tu khoi dong Basalt neu can (mac dinh tren Windows)")
     args = parser.parse_args()
     mode = args.action
     if mode == "clipboard-check":
         return clipboard_check()
-    if not mode:
-        choice = input("1. Quick (khong SSE)\n2. Named (SSE)\n3. Trang thai\n4. Dung\n5. Kiem tra Basalt\n0. Thoat\nChon: ").strip()
-        mode = {"1": "quick", "2": "named", "3": "status", "4": "stop", "5": "check"}.get(choice)
-        if not mode:
-            return
     if mode in ("stop", "status"):
         return control(mode)
-    if mode == "quick" and args.hostname:
-        raise ValueError("--hostname chi dung cho Named Tunnel.")
     port, key = local_settings()
     if mode == "check":
         check_server(port, key)
@@ -783,10 +757,10 @@ def main():
         parser.error("--start chi ho tro Windows va Linux.")
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     with local_server(port, key, args.start):
-        share(mode, args, port, key)
+        share(port, key)
 
 
-def share(mode, args, port, key):
+def share(port, key):
     share_key = os.environ.get("BASALT_SHARE_KEY", "") or saved_key()
     if not share_key:
         if not sys.stdin.isatty() or not sys.stdout.isatty():
@@ -794,19 +768,11 @@ def share(mode, args, port, key):
         share_key = secrets.token_urlsafe(32)
     if share_key == key or not re.fullmatch(r"[a-zA-Z0-9_.~-]{32,128}", share_key):
         raise ValueError("Dung Internet API key rieng, 32-128 ky tu an toan cho URL.")
-    host = token = ""
-    if mode == "named":
-        print("Chi dung tunnel rieng cua ban. Dat HTTP service tai " + GATEWAY)
-        host = hostname(args.hostname or os.getenv("BASALT_SHARE_HOST") or input("Hostname: "))
-        token = os.getenv("TUNNEL_TOKEN") or (getpass.getpass("Tunnel token: ") if sys.stdin.isatty() else "")
-        if not token.strip():
-            raise ValueError("Thieu tunnel token.")
-    else:
-        print("Quick Tunnel chi dung thu. Dat stream=false.")
+    print("Localhost.run: SSE. URL co the thay doi. Khong dung du lieu nhay cam.")
     CACHE.mkdir(mode=0o700, exist_ok=True)
     dependencies()
-    binary = connector()
-    asyncio.run(serve(mode, host, token.strip(), port, key, share_key, binary))
+    binary = ssh_binary()
+    asyncio.run(serve(port, key, share_key, binary))
 
 
 if __name__ == "__main__":
