@@ -5,15 +5,15 @@ function nvidia-smi { $row }
 function Get-CimInstance { [pscustomobject]@{ TotalVisibleMemorySize = 32MB } }
 foreach ($case in @(
     '3050 4096 8.6 Basalt-Ampere 8192',
-    '3060 12288 8.6 Basalt-Ampere 32768',
+    '3060 12288 8.6 Basalt-Ampere 65536',
     '3090 24576 8.6 Basalt-Ampere 204800',
-    '4060 8192 8.9 Basalt-Ada 16384',
-    '4070 12288 8.9 Basalt-Ada 32768',
+    '4060 8192 8.9 Basalt-Ada 32768',
+    '4070 12288 8.9 Basalt-Ada 65536',
     '4080 16384 8.9 Basalt-Ada 65536',
     '4090 24576 8.9 Basalt-Ada 204800',
     '5050 8192 12.0 jesdga95/basalt 32768',
     '5060 8192 12.0 jesdga95/basalt 32768',
-    '5070 12288 12.0 jesdga95/basalt 32768',
+    '5070 12288 12.0 jesdga95/basalt 65536',
     '5080 16384 12.0 jesdga95/basalt 65536',
     '5090 32768 12.0 jesdga95/basalt 204800'
 )) {

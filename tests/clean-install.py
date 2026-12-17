@@ -134,7 +134,7 @@ with tempfile.TemporaryDirectory(prefix="Basalt clean ") as folder:
     tmp = Path(folder)
     repo = tmp / "repo with spaces"
     env = dict(os.environ)
-    for key in ("PORT", "API_KEY", "MY_API_KEY", "SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"):
+    for key in ("MAX_CONTEXT", "PORT", "API_KEY", "MY_API_KEY", "SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"):
         env.pop(key, None)
     for name, suffixes in (("windows", (".ps1", ".bat")), ("ubuntu", (".sh",)), ("kit", (".py", ".html"))):
         (repo / name).mkdir(parents=True)
@@ -193,4 +193,10 @@ with tempfile.TemporaryDirectory(prefix="Basalt clean ") as folder:
             put(dest / "models/dummy model.basalt", "test")
         output = run(launch, "ENGINE_OK")
         assert "Control Panel (rieng tu)" in output and str(dest) in output
+        assert "Max Context : 32768 tokens" in output
+        if windows:
+            env["MAX_CONTEXT"] = "1M"
+            run(launch, "Max Context : 1048576 tokens")
+            run([*launch, "512K"], "Max Context : 524288 tokens")
+            del env["MAX_CONTEXT"]
         print("PASS clean install and startup:", "default" if dest == repo else "custom")

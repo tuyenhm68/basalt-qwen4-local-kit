@@ -30,9 +30,14 @@ Set-Content kit/Start-Qwen4.bat -Encoding ascii -Value '@echo server %BASALT_CHE
     assert (root / "kit/Start-Qwen4.bat").exists()
     assert run() == "server 0"
     assert run("start") == "server 0"
+    for bad in ("7K", "1048577", "1.5M", "0", "2M"):
+        run(bad, code=2)
+    run("512K", "extra", code=2)
     assert "server" not in run("export", code=2)
     (root / "kit/Start-Qwen4.bat").rename(root / "Start-Qwen4.bat")
     assert run() == "server 0"
+    (root / "Start-Qwen4.bat").write_text('@echo off\nset "MAX_CONTEXT=204800"\n')
+    run("512K", code=2)
     repo = Path(__file__).resolve().parents[1]
     for name in ("local_panel.py", "local_panel.html"):
         shutil.copy(repo / "kit" / name, root / "kit")

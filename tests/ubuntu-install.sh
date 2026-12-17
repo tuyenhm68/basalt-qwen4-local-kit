@@ -57,6 +57,14 @@ printf x > "$root/models/local.basalt"
 output=$(bash "$root/install.sh" </dev/null)
 [[ -f "$root/.basalt-config" && $output != *"PASS resolved key"* && $output != *"Control Panel (rieng tu)"* ]]
 if bash "$root/start.sh" install 2>/dev/null; then exit 1; fi
+for bad in 7K 1048577 1.5M 0 2M; do
+    if bash "$root/start.sh" "$bad" 2>/dev/null; then exit 1; fi
+done
+[[ $(MAX_CONTEXT=1M bash "$root/start.sh" </dev/null) == *"Max Context : 1048576 tokens"* ]]
+[[ $(MAX_CONTEXT=65536 bash "$root/start.sh" 512k </dev/null) == *"Max Context : 524288 tokens"* ]]
+[[ $(bash "$root/start.sh" 8192 </dev/null) == *"Max Context : 8192 tokens"* ]]
+[[ $(bash "$root/start.sh" </dev/null) == *"Max Context : 32768 tokens"* ]]
+echo 'PASS context override, precedence and defaults'
 [[ $(bash "$root/start.sh" </dev/null) == *"$root/models/local.basalt"* ]]
 [[ $(bash "$root/start.sh" </dev/null) == *"Control Panel (rieng tu)"*"$root/models/local.basalt"*"PASS resolved key"* ]]
 if bash "$root/start.sh" export 2>/dev/null; then exit 1; fi

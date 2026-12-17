@@ -109,21 +109,30 @@ OSC 52 sends data to the SSH client's clipboard. Paste to verify since the termi
 
 ## Default context by VRAM
 
-| VRAM (MiB) | Windows RTX 30/40 | Windows RTX 50 | Ubuntu RTX 30/40/50 |
-|---|---:|---:|---:|
-| < 7500 | 8192 | 8192 | 8192 |
-| 7500–10999 | 16384 | 32768 | 32768 |
-| 11000–14999 | 32768 | 32768 | 65536 |
-| 15000–21999 | 65536 | 65536 | 65536 |
-| ≥ 22000 | 204800 | 204800 | 204800 |
+| VRAM (MiB) | Windows & Ubuntu · RTX 30/40/50 |
+|---|---:|
+| < 7500 | 8192 |
+| 7500–10999 | 32768 |
+| 11000–21999 | 65536 |
+| ≥ 22000 | 204800 |
 
 These token counts are starting points for a single GPU. Systems with less than 8 GB of VRAM may fail to load the model. The installer selects `--ple-io direct` below 46 GiB of reported system RAM and `ram` at or above that threshold. When switching GPU architectures, install in a separate folder to avoid reusing an incompatible binary.
 
 Set the client’s context window to the running server’s `ctx=` value. The prompt, history, tools and reply share this limit. If the prompt alone exceeds it, compact the conversation or start a new one.
 
-### Test context limits on NVIDIA GPUs under Ubuntu
+### Choose a context window at startup on Windows and Ubuntu
 
-The Ubuntu installer detects RTX 30 (compute capability 8.6), RTX 40 (8.9) and RTX 50 (12.0). Use the VRAM table above as a starting point. The largest usable window depends on the model, available memory and workload.
+The command-line argument takes priority over `MAX_CONTEXT`, followed by the saved setting. Enter a whole token count from 8192 to 1048576 or use K and M suffixes (1K = 1024, 1M = 1048576). For example, `512K` means `524288`. These commands leave the saved configuration unchanged.
+
+| Shell | One launch | Environment variable | Clear the session variable |
+|---|---|---|---|
+| CMD | `start.bat 512K` | `set MAX_CONTEXT=524288` then `start.bat` | `set MAX_CONTEXT=` |
+| PowerShell | `.\start.bat 512K` | `$env:MAX_CONTEXT='512K'` then `.\start.bat` | `Remove-Item Env:MAX_CONTEXT` |
+| Ubuntu | `bash start.sh 512K` | `MAX_CONTEXT=524288 bash start.sh` | Applies to that command only. If exported, run `unset MAX_CONTEXT`. |
+
+**Existing installations.** After `git pull` on Windows, rerun `install.bat` in the same installation folder to regenerate the launcher with override support. Back up manual edits first. On Ubuntu, installations in the repo can use the new `start.sh` immediately after pulling. With the variable cleared, run `start.bat` or `bash start.sh` without arguments to use the saved setting.
+
+### Test context limits on NVIDIA GPUs
 
 Run `nvidia-smi` to check total VRAM. Use the current `ctx=` in the server log to choose the next step, even if it differs from the installer default. The same procedure applies to all supported NVIDIA GPUs.
 
@@ -133,25 +142,26 @@ Run `nvidia-smi` to check total VRAM. Use the current `ctx=` in the server log t
 
 Stop the server with **Ctrl+C** before each test. Run **one command** from the installation directory and check stability before moving up.
 
-| Context | Test command |
-|---|---|
-| 16K | `MAX_CONTEXT=16384 bash start.sh` |
-| 32K | `MAX_CONTEXT=32768 bash start.sh` |
-| 48K | `MAX_CONTEXT=49152 bash start.sh` |
-| 64K | `MAX_CONTEXT=65536 bash start.sh` |
-| 96K | `MAX_CONTEXT=98304 bash start.sh` |
-| 128K | `MAX_CONTEXT=131072 bash start.sh` |
-| 160K | `MAX_CONTEXT=163840 bash start.sh` |
-| 200K | `MAX_CONTEXT=204800 bash start.sh` |
-| 256K | `MAX_CONTEXT=262144 bash start.sh` |
-| 512K | `MAX_CONTEXT=524288 bash start.sh` |
-| 768K | `MAX_CONTEXT=786432 bash start.sh` |
-| 1M | `MAX_CONTEXT=1048576 bash start.sh` |
+| Context | Windows (PowerShell) | Ubuntu |
+|---|---|---|
+| 8K | `.\start.bat 8K` | `bash start.sh 8K` |
+| 16K | `.\start.bat 16K` | `bash start.sh 16K` |
+| 32K | `.\start.bat 32K` | `bash start.sh 32K` |
+| 48K | `.\start.bat 48K` | `bash start.sh 48K` |
+| 64K | `.\start.bat 64K` | `bash start.sh 64K` |
+| 96K | `.\start.bat 96K` | `bash start.sh 96K` |
+| 128K | `.\start.bat 128K` | `bash start.sh 128K` |
+| 160K | `.\start.bat 160K` | `bash start.sh 160K` |
+| 200K | `.\start.bat 200K` | `bash start.sh 200K` |
+| 256K | `.\start.bat 256K` | `bash start.sh 256K` |
+| 512K | `.\start.bat 512K` | `bash start.sh 512K` |
+| 768K | `.\start.bat 768K` | `bash start.sh 768K` |
+| 1M | `.\start.bat 1M` | `bash start.sh 1M` |
 
 **Testing beyond 200K.** The [Qwen4-35B-A3B NVFP4 model card](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) lists a maximum of 1,048,576 tokens. Check that your model and engine version support the target window. Once 200K is stable, try 256K, 512K, 768K and 1M in order. Repeat the checks below at each step. Even with 32 GB of VRAM and 128 GB of RAM, a full 1M request may exceed available memory. These tests leave the installer defaults unchanged.
 
 1. Check that `ctx=` in the server log matches the requested value. Wait for the model to load, then set the same limit in your client.
-2. In a second terminal or SSH session, monitor GPU memory, available RAM and swap while sending requests.
+2. On Windows, run `nvidia-smi -l 2` in another window and monitor RAM in Task Manager. On Ubuntu, run the following in a second terminal while sending requests.
 
    ```bash
    watch -n 2 'nvidia-smi --query-gpu=name,memory.used,memory.free,utilization.gpu --format=csv; free -h'
@@ -159,8 +169,6 @@ Stop the server with **Ctrl+C** before each test. Run **one command** from the i
 
 3. Replay the same conversation at each setting, then test longer inputs close to the limit, leaving room for the reply. For example, a 46,684-token prompt leaves only 2,468 tokens at 48K. Use 64K to test a 4,096-token reply.
 4. Compare sustained generation speed (`tg`) across several runs with similar cache conditions. A brief speed peak or a successful startup alone cannot establish stability. If you see out-of-memory errors, heavy swapping or a sharp slowdown, return to the last stable setting.
-
-Each command sets `MAX_CONTEXT` for one launch. Stop with **Ctrl+C** and run `bash start.sh` to use your saved settings again.
 
 ## Updating the kit
 
@@ -178,7 +186,7 @@ On Ubuntu, run `bash ubuntu/update_basalt_ubuntu.sh --check-only` from the repo 
 |---|---|
 | `401`, `403` | Compare the client key with `MY_API_KEY` on the intended server. |
 | Model missing | Check the `models` folder. If it only contains a `.part` file, resume the download. |
-| Out of VRAM | Lower `MAX_CONTEXT` in the generated Windows launcher or run `MAX_CONTEXT=16384 bash start.sh`. Use an Ampere-compatible pack on RTX 30. |
+| Out of VRAM | Try `.\start.bat 16K` or `bash start.sh 16K`. Use an Ampere-compatible pack on RTX 30. |
 | `k8v4` streaming error | Remove `--kv-resident` from older launchers. |
 | Missing CUDA DLL or Python module | Check the driver, Python version and installed environment. Rerun the installer with the same key to repair dependencies. |
 | `Bad substitution` | Run the script with Bash. |

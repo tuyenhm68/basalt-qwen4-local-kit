@@ -236,7 +236,7 @@ switch ($ComputeCap) {
     default { throw "Chua co binary Windows cho compute capability $ComputeCap." }
 }
 $PleIoMode = if ($TotalRamGB -ge 46) { "ram" } else { "direct" }
-$MaxContext = if ($VramMB -ge 22000) { 204800 } elseif ($VramMB -ge 15000) { 65536 } elseif ($VramMB -ge 11000 -or ($ComputeCap -eq '12.0' -and $VramMB -ge 7500)) { 32768 } elseif ($VramMB -ge 7500) { 16384 } else { 8192 }
+$MaxContext = if ($VramMB -ge 22000) { 204800 } elseif ($VramMB -ge 11000) { 65536 } elseif ($VramMB -ge 7500) { 32768 } else { 8192 }
 if ($VramMB -lt 7500) { Write-Warning "VRAM duoi 8 GB co the khong du de nap model." }
 $ProfileTag = "$GpuName / $MaxContext tokens"
 $ReleaseUrl = "https://github.com/$Repo/releases/download/$Tag/basalt-$Tag-windows-x64.zip"
@@ -382,7 +382,8 @@ if not exist "%BASALT_PYTHON%" exit /b 1
 
 set "MY_API_KEY=$ApiKey"
 set "PORT=$Port"
-set "MAX_CONTEXT=$MaxContext"
+if not defined MAX_CONTEXT set "MAX_CONTEXT=$MaxContext"
+set MAX_CONTEXT | findstr /r /x "MAX_CONTEXT=[0-9][0-9]*" >nul || exit /b 2
 set "PLE_IO=$PleIoMode"
 
 cd /d "%BASALT_ROOT%" || exit /b 1

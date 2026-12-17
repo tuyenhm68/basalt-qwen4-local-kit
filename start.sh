@@ -3,11 +3,23 @@ if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 set -euo pipefail
 here=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 export BASALT_CHECK_UPDATES=0
+usage() { echo 'Dung: bash start.sh [start|key|url|model|8K-1M|8192-1048576]' >&2; exit 2; }
+(( $# <= 1 )) || usage
 action="${1:-start}"
 case "$action" in
     start|key|url|model) ;;
-    *) echo 'Dung: bash start.sh [key|url|model]' >&2; exit 2 ;;
+    *) MAX_CONTEXT=$action; action=start ;;
 esac
+tokens=''
+if [[ $action == start && -n ${MAX_CONTEXT:-} ]]; then
+    [[ $MAX_CONTEXT =~ ^([1-9][0-9]{0,6})([KkMm]?)$ ]] || usage
+    tokens=${BASH_REMATCH[1]}
+    case ${BASH_REMATCH[2]} in
+        K|k) tokens=$((tokens * 1024)) ;;
+        M|m) tokens=$((tokens * 1048576)) ;;
+    esac
+    (( tokens >= 8192 && tokens <= 1048576 )) || usage
+fi
 if [[ ! -x "$here/bin/basalt" ]]; then
     echo '[LOI] Chua cai Basalt. Hay chay bash install.sh truoc.' >&2
     exit 1
@@ -36,6 +48,7 @@ for server in kit/start_qwen4.sh start_qwen4.sh ubuntu/start_qwen4.sh; do
         exit 1
     fi
     source "$config"
+    if [[ $action == start && -n ${tokens:-} ]]; then export MAX_CONTEXT=$tokens; fi
     if [[ -z ${MY_API_KEY:-} ]]; then
         echo '[LOI] Khong doc duoc API key trong .basalt-config.' >&2
         exit 1

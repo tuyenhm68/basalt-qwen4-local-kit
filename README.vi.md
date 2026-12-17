@@ -109,21 +109,30 @@ OSC 52 gửi dữ liệu tới clipboard của máy đang mở SSH. Kiểm tra b
 
 ## Context mặc định theo VRAM
 
-| VRAM (MiB) | Windows RTX 30/40 | Windows RTX 50 | Ubuntu RTX 30/40/50 |
-|---|---:|---:|---:|
-| < 7500 | 8192 | 8192 | 8192 |
-| 7500–10999 | 16384 | 32768 | 32768 |
-| 11000–14999 | 32768 | 32768 | 65536 |
-| 15000–21999 | 65536 | 65536 | 65536 |
-| ≥ 22000 | 204800 | 204800 | 204800 |
+| VRAM (MiB) | Windows & Ubuntu · RTX 30/40/50 |
+|---|---:|
+| < 7500 | 8192 |
+| 7500–10999 | 32768 |
+| 11000–21999 | 65536 |
+| ≥ 22000 | 204800 |
 
 Các mức trên là số token khởi điểm cho một GPU. Máy dưới 8 GB VRAM có thể không nạp được model. Bộ cài chọn `--ple-io direct` khi hệ điều hành báo dưới 46 GiB RAM và `ram` từ ngưỡng đó. Khi đổi kiến trúc GPU, nên cài sang thư mục khác để tránh dùng nhầm binary cũ.
 
 Đặt context window của ứng dụng khách theo giá trị `ctx=` trong log server. Giới hạn này bao gồm câu hỏi, lịch sử, dữ liệu công cụ và câu trả lời. Nếu riêng đầu vào đã vượt giới hạn, hãy tóm tắt hội thoại hoặc mở phiên mới.
 
-### Thử giới hạn context cho GPU NVIDIA trên Ubuntu
+### Chọn context khi khởi động trên Windows và Ubuntu
 
-Bộ cài Ubuntu tự nhận diện RTX 30 (compute capability 8.6), RTX 40 (8.9) và RTX 50 (12.0). Hãy bắt đầu từ mức mặc định theo VRAM ở bảng trên. Mức tối đa dùng ổn định còn phụ thuộc vào model, bộ nhớ khả dụng và tác vụ thực tế.
+Tham số dòng lệnh được ưu tiên trước `MAX_CONTEXT`, sau đó mới đến cấu hình đã lưu. Nhập số token nguyên từ 8192 đến 1048576 hoặc dùng hậu tố K và M (1K = 1024, 1M = 1048576). Ví dụ, `512K` tương đương `524288`. Các lệnh dưới đây giữ nguyên cấu hình đã lưu.
+
+| Môi trường | Thử một lần | Dùng biến môi trường | Xóa biến trong phiên hiện tại |
+|---|---|---|---|
+| CMD | `start.bat 512K` | `set MAX_CONTEXT=524288` rồi chạy `start.bat` | `set MAX_CONTEXT=` |
+| PowerShell | `.\start.bat 512K` | `$env:MAX_CONTEXT='512K'` rồi chạy `.\start.bat` | `Remove-Item Env:MAX_CONTEXT` |
+| Ubuntu | `bash start.sh 512K` | `MAX_CONTEXT=524288 bash start.sh` | Chỉ áp dụng cho lệnh đó. Nếu đã dùng `export`, chạy `unset MAX_CONTEXT`. |
+
+**Máy đã cài trước đó.** Sau khi chạy `git pull` trên Windows, chạy lại `install.bat` vào đúng thư mục cũ để tạo launcher hỗ trợ ghi đè. Sao lưu tùy chỉnh thủ công trước khi cài lại. Trên Ubuntu, nếu cài ngay trong repo, có thể dùng `start.sh` mới sau khi kéo code. Khi không truyền tham số và đã xóa biến, chạy `start.bat` hoặc `bash start.sh` để dùng cấu hình đã lưu.
+
+### Thử giới hạn context trên GPU NVIDIA
 
 Chạy `nvidia-smi` để xem tổng VRAM. Dựa vào giá trị `ctx=` trong log server để chọn mức thử tiếp theo, kể cả khi giá trị này khác mức mặc định của bộ cài. Quy trình này áp dụng chung cho các GPU NVIDIA được hỗ trợ.
 
@@ -133,25 +142,26 @@ Chạy `nvidia-smi` để xem tổng VRAM. Dựa vào giá trị `ctx=` trong lo
 
 Trước mỗi lần thử, dừng server bằng **Ctrl+C**. Chạy **một lệnh** trong thư mục cài đặt và kiểm tra độ ổn định trước khi tăng tiếp.
 
-| Context | Lệnh thử |
-|---|---|
-| 16K | `MAX_CONTEXT=16384 bash start.sh` |
-| 32K | `MAX_CONTEXT=32768 bash start.sh` |
-| 48K | `MAX_CONTEXT=49152 bash start.sh` |
-| 64K | `MAX_CONTEXT=65536 bash start.sh` |
-| 96K | `MAX_CONTEXT=98304 bash start.sh` |
-| 128K | `MAX_CONTEXT=131072 bash start.sh` |
-| 160K | `MAX_CONTEXT=163840 bash start.sh` |
-| 200K | `MAX_CONTEXT=204800 bash start.sh` |
-| 256K | `MAX_CONTEXT=262144 bash start.sh` |
-| 512K | `MAX_CONTEXT=524288 bash start.sh` |
-| 768K | `MAX_CONTEXT=786432 bash start.sh` |
-| 1M | `MAX_CONTEXT=1048576 bash start.sh` |
+| Context | Windows (PowerShell) | Ubuntu |
+|---|---|---|
+| 8K | `.\start.bat 8K` | `bash start.sh 8K` |
+| 16K | `.\start.bat 16K` | `bash start.sh 16K` |
+| 32K | `.\start.bat 32K` | `bash start.sh 32K` |
+| 48K | `.\start.bat 48K` | `bash start.sh 48K` |
+| 64K | `.\start.bat 64K` | `bash start.sh 64K` |
+| 96K | `.\start.bat 96K` | `bash start.sh 96K` |
+| 128K | `.\start.bat 128K` | `bash start.sh 128K` |
+| 160K | `.\start.bat 160K` | `bash start.sh 160K` |
+| 200K | `.\start.bat 200K` | `bash start.sh 200K` |
+| 256K | `.\start.bat 256K` | `bash start.sh 256K` |
+| 512K | `.\start.bat 512K` | `bash start.sh 512K` |
+| 768K | `.\start.bat 768K` | `bash start.sh 768K` |
+| 1M | `.\start.bat 1M` | `bash start.sh 1M` |
 
 **Thử nghiệm trên 200K.** [Tài liệu Qwen4-35B-A3B NVFP4](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) công bố giới hạn 1.048.576 token. Hãy kiểm tra xem model và phiên bản engine đang dùng có hỗ trợ mức muốn thử hay không. Khi 200K đã ổn định, lần lượt thử 256K, 512K, 768K và 1M. Lặp lại các bước kiểm tra bên dưới ở từng mức. Ngay cả máy có 32 GB VRAM và 128 GB RAM cũng có thể thiếu bộ nhớ khi xử lý yêu cầu dài tới 1M token. Các lệnh thử giữ nguyên cấu hình mặc định của bộ cài.
 
 1. Kiểm tra `ctx=` trong log server có đúng với mức vừa chọn. Chờ model tải xong rồi đặt cùng giới hạn trong ứng dụng khách.
-2. Mở terminal hoặc phiên SSH thứ hai để theo dõi VRAM, RAM khả dụng và swap trong lúc gửi yêu cầu.
+2. Trên Windows, chạy `nvidia-smi -l 2` ở cửa sổ khác và theo dõi RAM trong Task Manager. Trên Ubuntu, chạy lệnh sau ở terminal thứ hai khi gửi yêu cầu.
 
    ```bash
    watch -n 2 'nvidia-smi --query-gpu=name,memory.used,memory.free,utilization.gpu --format=csv; free -h'
@@ -159,8 +169,6 @@ Trước mỗi lần thử, dừng server bằng **Ctrl+C**. Chạy **một lệ
 
 3. Thử lại cùng một hội thoại ở mỗi mức, sau đó tăng dần độ dài đầu vào đến gần giới hạn và chừa chỗ cho câu trả lời. Ví dụ, với đầu vào 46.684 token, mức 48K chỉ còn 2.468 token. Hãy thử 64K nếu cần dành 4.096 token cho câu trả lời.
 4. So sánh tốc độ sinh token (`tg`) duy trì qua nhiều lượt với điều kiện cache tương đương. Chỉ dựa vào tốc độ đỉnh hoặc việc server khởi động thành công thì chưa đủ để đánh giá độ ổn định. Nếu hết bộ nhớ, máy dùng nhiều swap hoặc tốc độ giảm mạnh, hãy quay lại mức ổn định gần nhất.
-
-Mỗi lệnh chỉ đặt `MAX_CONTEXT` cho lần chạy đó. Để dùng lại cấu hình đã lưu, dừng bằng **Ctrl+C** rồi chạy `bash start.sh`.
 
 ## Cập nhật bộ script
 
@@ -178,7 +186,7 @@ Trên Ubuntu, chạy `bash ubuntu/update_basalt_ubuntu.sh --check-only` từ th�
 |---|---|
 | `401`, `403` | Đối chiếu khóa của client với `MY_API_KEY` trên đúng server. |
 | Không thấy model | Kiểm tra thư mục `models`. Nếu chỉ có file `.part`, chạy lệnh tải tiếp. |
-| Hết VRAM | Giảm `MAX_CONTEXT` trong launcher Windows hoặc chạy `MAX_CONTEXT=16384 bash start.sh`. Trên RTX 30, chọn pack tương thích Ampere. |
+| Hết VRAM | Thử `.\start.bat 16K` hoặc `bash start.sh 16K`. Trên RTX 30, chọn pack tương thích Ampere. |
 | `k8v4` báo lỗi streaming | Bỏ `--kv-resident` khỏi launcher cũ. |
 | Thiếu DLL CUDA hoặc module Python | Kiểm tra driver, phiên bản Python và môi trường đã cài. Chạy lại bộ cài với khóa cũ để bổ sung phụ thuộc. |
 | `Bad substitution` | Chạy script bằng Bash. |

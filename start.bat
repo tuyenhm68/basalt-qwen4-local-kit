@@ -2,11 +2,8 @@
 setlocal DisableDelayedExpansion
 pushd "%~dp0" || exit /b 1
 set "BASALT_CHECK_UPDATES=0"
-if not "%~1"=="" if /i not "%~1"=="start" (
-    echo Chay install.bat de cai dat, start.bat de khoi dong Basalt.
-    popd
-    exit /b 2
-)
+if not "%~2"=="" goto invalid
+if not "%~1"=="" if /i not "%~1"=="start" set "MAX_CONTEXT=%~1"
 set "SERVER=kit\Start-Qwen4.bat"
 if not exist "%SERVER%" set "SERVER=Start-Qwen4.bat"
 if not exist "%SERVER%" set "SERVER=run_qwen.bat"
@@ -16,6 +13,17 @@ if not exist "%SERVER%" (
     if "%~1"=="" pause
     exit /b 1
 )
+if not defined MAX_CONTEXT goto launch
+set "TOKENS="
+for /f %%T in ('powershell.exe -NoProfile -Command "if ($env:MAX_CONTEXT -match '\A([1-9][0-9]{0,6})([KM]?)\z') { $n=[long]$Matches[1]; if ($Matches[2] -eq 'K') {$n*=1024} elseif ($Matches[2] -eq 'M') {$n*=1048576}; if ($n -ge 8192 -and $n -le 1048576) {$n} }"') do set "TOKENS=%%T"
+if not defined TOKENS goto invalid
+set "MAX_CONTEXT=%TOKENS%"
+findstr /i /r /b /c:"set .MAX_CONTEXT=" /c:"set MAX_CONTEXT=" "%SERVER%" >nul && (
+    echo [LOI] Launcher cu ghi de MAX_CONTEXT. Chay lai install.bat de cap nhat. 1>&2
+    popd
+    exit /b 2
+)
+:launch
 if not exist "kit\local_panel.py" goto direct
 set "PANEL_PY="
 for /f "delims=" %%P in ('powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$n='basalt'; if((Get-Content -LiteralPath $env:SERVER -Raw) -match '(?im)^set .BASALT_CONDA_ENV=([^\x22]+)'){$n=$Matches[1]}; foreach($h in '.\kit\Find-Conda.ps1','.\Find-Conda.ps1','.\windows\Find-Conda.ps1'){if(Test-Path -LiteralPath $h){ & $h -EnvName $n; break }}"') do set "PANEL_PY=%%P"
@@ -29,3 +37,7 @@ call "%SERVER%"
 set "RESULT=%ERRORLEVEL%"
 popd
 exit /b %RESULT%
+:invalid
+echo [LOI] Dung: start.bat [8K-1M hoac 8192-1048576]. Chay install.bat de cai dat.
+popd
+exit /b 2
