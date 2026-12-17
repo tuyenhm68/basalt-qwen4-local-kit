@@ -117,6 +117,20 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt
 bash install.sh
 ```
 
+## Sao chép qua SSH trên Ubuntu
+
+Kết nối SSH trực tiếp từ Windows Terminal. Dùng phím tắt trong cửa sổ đang chạy `bash start.sh` hoặc mở phiên SSH thứ hai tại cùng thư mục để chạy lệnh độc lập. Các lệnh này không khởi động thêm server và không cần chuyển tiếp cổng.
+
+| Nội dung | Phím tắt | Lệnh độc lập |
+|---|---|---|
+| API key | Enter | `bash start.sh key` |
+| URL API mạng LAN | C rồi Enter | `bash start.sh url` |
+| Model ID đầu tiên | M rồi Enter | `bash start.sh model` |
+
+Đợi Basalt sẵn sàng trước khi lấy Model ID. Lệnh độc lập đọc cấu hình hiện tại. Nếu bạn đặt biến môi trường riêng khi khởi động, hãy dùng phím tắt trong phiên đó.
+
+OSC 52 gửi dữ liệu tới clipboard của máy đang mở SSH. Kiểm tra bằng cách dán vì terminal không xác nhận kết quả. Dùng SSH tương tác có TTY, ngoài tmux và screen. Tránh ghi log phiên vì dữ liệu OSC 52 có thể được giải mã. **K rồi Enter** hiển thị khóa trực tiếp trên màn hình.
+
 ## Control Panel nội bộ
 
 Khi chạy `start.bat` hoặc `bash start.sh`, mở **đường dẫn riêng** ở dòng `Control Panel (rieng tu)` trong terminal. Sao chép cả phần sau dấu `#`. Đường dẫn này cho phép lấy API key, vì vậy đừng chia sẻ hoặc chụp màn hình dòng này. F5 giữ phiên trong cùng tab. Khi khởi động lại server, mở liên kết mới.

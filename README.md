@@ -117,6 +117,20 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt
 bash install.sh
 ```
 
+## SSH clipboard on Ubuntu
+
+Connect directly from Windows Terminal. Use shortcuts in the terminal running `bash start.sh` or run a command from the same directory in a second SSH session. No port forwarding or additional server is needed.
+
+| Value | Shortcut | Standalone command |
+|---|---|---|
+| API key | Enter | `bash start.sh key` |
+| LAN API URL | C then Enter | `bash start.sh url` |
+| First Model ID | M then Enter | `bash start.sh model` |
+
+Wait for Basalt to be ready before copying the Model ID. Standalone commands read the current configuration. If you used environment overrides at startup, use the shortcuts in that session.
+
+OSC 52 sends data to the SSH client's clipboard. Paste to verify since the terminal does not confirm clipboard writes. Use an interactive SSH terminal outside tmux and screen. Avoid session logging because OSC 52 data can be decoded. **K then Enter** displays the key in plain text.
+
 ## Local Control Panel
 
 Run `start.bat` or `bash start.sh` and open the **private link** printed next to `Control Panel (rieng tu)`. Include the code after `#`. Anyone with access to this link and the panel can copy the API key. Keep it out of screenshots and shared logs. Refreshing the same tab preserves the session. Use the new link after a restart.

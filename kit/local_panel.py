@@ -1,4 +1,5 @@
 """Loopback-only control panel. Its lifetime follows the foreground launcher."""
+import base64
 import contextlib
 import hmac
 import http.client
@@ -167,6 +168,79 @@ class Panel(ThreadingHTTPServer):
         self.host = f"127.0.0.1:{self.server_port}"
 
 
+SSH_HELP = """SSH / OSC 52 - Tranh ghi log phien SSH.
++-----------+-----------------------------------+---------------------+
+| Enter     | Copy API key (Sao chep API key)   | bash start.sh key   |
+| C + Enter | Copy LAN URL (Sao chep URL LAN)   | bash start.sh url   |
+| M + Enter | Copy Model ID (Sao chep Model ID) | bash start.sh model |
+| K + Enter | Show key (Hien key tren man hinh) | -                   |
++-----------+-----------------------------------+---------------------+"""
+
+
+def ssh_terminal():
+    return (sys.platform.startswith("linux")
+            and any(os.getenv(name) for name in ("SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"))
+            and sys.stdin.isatty() and sys.stdout.isatty()
+            and os.getenv("TERM") != "dumb" and not os.getenv("TMUX") and not os.getenv("STY"))
+
+
+def shortcut(action, port, key):
+    if not ssh_terminal():
+        print("Can SSH tuong tac (ssh -t), ngoai tmux/screen. Khong chuyen huong dau ra.", flush=True)
+        return 1
+    if action == "show":
+        print("API key:", key, flush=True)
+        return 0
+    if action == "key":
+        value = key
+    elif action == "url":
+        addresses = lan_addresses()
+        if not addresses:
+            print("Khong tim thay IP LAN.", flush=True)
+            return 1
+        value = f"http://{addresses[0]}:{port}/v1"
+    elif action == "model":
+        state, ids = models(port, key)
+        if not ids:
+            print("API key bi tu choi." if state == "unauthorized" else
+                  "Chua co Model ID. Doi Basalt san sang roi thu lai.", flush=True)
+            return 1
+        if len(ids) > 1:
+            print("Co nhieu model. Sao chep ID dau tien.", flush=True)
+        value = ids[0]
+    else:
+        print(SSH_HELP, flush=True)
+        return 2
+    payload = base64.b64encode(value.encode("utf-8")).decode("ascii")
+    print(f"\033]52;c;{payload}\007Da gui OSC 52 ({action}). Kiem tra khi dan.", flush=True)
+    return 0
+
+
+def run_server(cmd, port, key):
+    if not ssh_terminal():
+        return subprocess.call(cmd)
+    import select
+    actions = {"": "key", "c": "url", "m": "model", "k": "show"}
+    with subprocess.Popen(cmd, stdin=subprocess.DEVNULL) as child:
+        try:
+            print(SSH_HELP, flush=True)
+            while child.poll() is None:
+                if not select.select([sys.stdin], [], [], 0.4)[0]:
+                    continue
+                line = sys.stdin.readline()
+                if not line:
+                    return child.wait()
+                shortcut(actions.get(line.rstrip("\r\n").lower()), port, key)
+            return child.returncode
+        finally:
+            if child.poll() is None:
+                child.terminate()
+                try:
+                    child.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+
+
 def main(launcher):
     if os.name == "nt":
         text = Path(launcher).read_text(encoding="utf-8-sig", errors="replace")
@@ -177,21 +251,26 @@ def main(launcher):
         cmd = ["bash", launcher]
     key = settings.get("MY_API_KEY", "")
     port = int(settings.get("PORT") or 8080)
+    if os.name != "nt" and launcher in ("key", "url", "model"):
+        if key.strip() in ("", "CHANGE-ME-BEFORE-LAN-USE", "{MY_API_KEY}", "$MY_API_KEY", "${MY_API_KEY}"):
+            print("Thieu API key. Hay chay bash start.sh truoc.")
+            return 1
+        return shortcut(launcher, port, key)
     if not key or key == "CHANGE-ME-BEFORE-LAN-USE" or port == 8089:
         print("Bo qua Control Panel. Kiem tra API key va cong Basalt.", flush=True)
-        return subprocess.call(cmd)
+        return run_server(cmd, port, key)
     try:
         panel = Panel(port, key)
     except OSError:
         print("Control Panel khong kha dung. Kiem tra cong 8089 va kit/local_panel.html.", flush=True)
-        return subprocess.call(cmd)
+        return run_server(cmd, port, key)
     with panel:
         threading.Thread(target=panel.serve_forever, daemon=True).start()
         if len(panel.urls) > 1:
             print(f"LAN API: {panel.urls[1]}  |  Basalt UI: {panel.urls[1].rpartition('v1')[0]}", flush=True)
         print(f"Control Panel (rieng tu): http://{panel.host}/#{panel.token}", flush=True)
         try:
-            return subprocess.call(cmd)
+            return run_server(cmd, port, key)
         finally:
             panel.shutdown()
 
