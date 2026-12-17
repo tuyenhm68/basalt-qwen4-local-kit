@@ -160,6 +160,13 @@ class UpdateTests(unittest.TestCase):
         self.fetch.assert_not_called()
         self.original()
 
+    def test_ada_release(self):
+        (self.root / '.basalt-compute').write_text('8.9')
+        with patch.object(u, 'run', side_effect=['8.9\n', 'v0.7.3-ada.5']):
+            repo = u.probe_release(self.root, False)[0]
+        self.assertEqual(repo, 'KurrynDev13/Basalt-Ada')
+        self.latest.assert_called_once_with(repo, startup=False)
+
     def test_managed_architecture_mismatch(self):
         (self.root / '.basalt-compute').write_text('8.6')
         with self.assertRaisesRegex(RuntimeError, 'GPU mismatch'):

@@ -54,6 +54,7 @@ if [[ ! "$VRAM_MB" =~ ^[0-9]+$ || ! "$DRIVER" =~ ^[0-9]+[.] || ${DRIVER%%.*} -lt
 fi
 case "$(uname -m):$COMPUTE_CAP" in
     x86_64:12.0) echo "Basalt v0.7.3 / Blackwell / NVFP4" ;;
+    x86_64:8.9) echo "Basalt-Ada v0.7.3-ada.5 / NVFP4" ;;
     x86_64:8.6) echo "Basalt-Ampere / Q4_K_S" ;;
     *) echo "Chua co cau hinh tu dong cho $GPU_NAME (compute $COMPUTE_CAP)." >&2; exit 1 ;;
 esac
@@ -145,12 +146,17 @@ echo -e "\n[3/6] Cai dat thu vien Python & CUDA 13 Runtime Wheels..."
 "$PY_BIN" -m pip install 'nvidia-cuda-runtime>=13,<14' 'nvidia-cublas>=13,<14'
 
 echo "[4/6] Kiem tra Basalt Linux x64..."
-if [[ ! -f "$INSTALL_DIR/bin/basalt" || ! -f "$INSTALL_DIR/serve/server.py" || ! -f "$INSTALL_DIR/requirements.txt" ]]; then
+if [[ ! -f "$INSTALL_DIR/bin/basalt" || ! -f "$INSTALL_DIR/serve/server.py" ||
+      ( ! -f "$INSTALL_DIR/requirements.txt" && ! -f "$INSTALL_DIR/pyproject.toml" ) ]]; then
     case "$(uname -m):$COMPUTE_CAP" in
         x86_64:8.6)
             repo=dunkman/Basalt-Ampere
             tag=v0.7.2-ampere.1
             hash=c989145adca815ef335e10d0fd4f8f4d51c1ccdbe79199ac00032d23e052a88d ;;
+        x86_64:8.9)
+            repo=KurrynDev13/Basalt-Ada
+            tag=v0.7.3-ada.5
+            hash=652a6680997431c723e04b92adf223da6c6fd5e2a84b17902ddae185a9549b95 ;;
         x86_64:12.0)
             repo=jesdga95/basalt
             tag=v0.7.3
@@ -165,20 +171,38 @@ if [[ ! -f "$INSTALL_DIR/bin/basalt" || ! -f "$INSTALL_DIR/serve/server.py" || !
     server=$(find "$tmp" -path '*/serve/server.py' -print -quit)
     [[ -n "$server" ]] || { echo "Thieu serve/server.py" >&2; exit 1; }
     root=${server%/serve/server.py}
+    if [[ ! -f "$root/requirements.txt" && ! -f "$root/pyproject.toml" ]]; then
+        echo "[LOI] Goi Basalt thieu requirements.txt va pyproject.toml." >&2
+        exit 1
+    fi
     for item in bin serve data tools lib requirements.txt pyproject.toml uv.lock LICENSE THIRD_PARTY_LICENSES; do
         if [[ -e "$root/$item" ]]; then cp -R "$root/$item" "$INSTALL_DIR/"; fi
     done
     if [[ -f "$root/basalt" ]]; then cp "$root/basalt" "$INSTALL_DIR/bin/"; fi
     printf '%s\n' "$COMPUTE_CAP" > "$INSTALL_DIR/.basalt-compute"
 fi
-for file in bin/basalt serve/server.py requirements.txt; do
+for file in bin/basalt serve/server.py; do
     if [[ ! -f "$INSTALL_DIR/$file" ]]; then
         echo "[LOI] Thieu $file trong ban cai Basalt." >&2
         exit 1
     fi
 done
 chmod +x "$INSTALL_DIR/bin/basalt"
-"$PY_BIN" -m pip install -r "$INSTALL_DIR/requirements.txt"
+if [[ -f "$INSTALL_DIR/requirements.txt" ]]; then
+    "$PY_BIN" -m pip install -r "$INSTALL_DIR/requirements.txt"
+else
+    # Basalt-Ada declares its server dependencies in pyproject.toml.
+    pins=$("$PY_BIN" -I -c '
+import sys, tomllib
+with open(sys.argv[1], "rb") as f:
+    deps = tomllib.load(f)["project"]["dependencies"]
+if not isinstance(deps, list) or not deps or not all(isinstance(d, str) and d.strip() for d in deps):
+    sys.exit("Danh sach thu vien Python khong hop le.")
+print(*deps, sep="\n")
+' "$INSTALL_DIR/pyproject.toml")
+    mapfile -t deps <<< "$pins"
+    "$PY_BIN" -m pip install -- "${deps[@]}"
+fi
 
 # Validate Python dependencies and dynamic libraries before downloading the large model.
 cuda_library_path

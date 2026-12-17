@@ -28,7 +28,7 @@ cd basalt-qwen4-local-kit
 | OS | GPU | Compute capability | Basalt | Automatic download |
 |---|---|---|---|---|
 | Windows, Ubuntu | RTX 30 | 8.6 | [Ampere v0.7.2-ampere.1](https://github.com/dunkman/Basalt-Ampere/releases/tag/v0.7.2-ampere.1) | [Heretic Q4_K_S-MTP](https://huggingface.co/ristiisa/Qwen4-35B-A3B-Heretic-Q4_K_S-Basalt-Ampere) · 37.7 GB |
-| Windows | RTX 40 | 8.9 | [Ada v0.7.3-ada.5](https://github.com/KurrynDev13/Basalt-Ada/releases/tag/v0.7.3-ada.5) | [NVFP4](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) · 34.4 GB |
+| Windows, Ubuntu | RTX 40 | 8.9 | [Ada v0.7.3-ada.5](https://github.com/KurrynDev13/Basalt-Ada/releases/tag/v0.7.3-ada.5) | [NVFP4](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) · 34.4 GB |
 | Windows, Ubuntu | RTX 50 | 12.0 | [Basalt v0.7.3](https://github.com/jesdga95/basalt/releases/tag/v0.7.3) | [NVFP4](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) · 34.4 GB |
 
 ## Windows
@@ -109,7 +109,7 @@ OSC 52 sends data to the SSH client's clipboard. Paste to verify since the termi
 
 ## Default context by VRAM
 
-| VRAM (MiB) | Windows RTX 30/40 | Windows RTX 50 | Ubuntu RTX 30/50 |
+| VRAM (MiB) | Windows RTX 30/40 | Windows RTX 50 | Ubuntu RTX 30/40/50 |
 |---|---:|---:|---:|
 | < 7500 | 8192 | 8192 | 8192 |
 | 7500–10999 | 16384 | 32768 | 32768 |
@@ -119,11 +119,48 @@ OSC 52 sends data to the SSH client's clipboard. Paste to verify since the termi
 
 These token counts are starting points for a single GPU. Systems with less than 8 GB of VRAM may fail to load the model. The installer selects `--ple-io direct` below 46 GiB of reported system RAM and `ram` at or above that threshold. When switching GPU architectures, install in a separate folder to avoid reusing an incompatible binary.
 
-Set the client’s context window to the running server’s `ctx=` value. For example, an RTX 5050 with 8 GB defaults to **32768** tokens. The prompt, history, tools and reply share this limit. If the prompt alone exceeds it, compact the conversation or start a new one.
+Set the client’s context window to the running server’s `ctx=` value. The prompt, history, tools and reply share this limit. If the prompt alone exceeds it, compact the conversation or start a new one.
+
+### Test context limits on NVIDIA GPUs under Ubuntu
+
+The Ubuntu installer detects RTX 30 (compute capability 8.6), RTX 40 (8.9) and RTX 50 (12.0). Use the VRAM table above as a starting point. The largest usable window depends on the model, available memory and workload.
+
+Run `nvidia-smi` to check total VRAM. Use the current `ctx=` in the server log to choose the next step, even if it differs from the installer default. The same procedure applies to all supported NVIDIA GPUs.
+
+- At 32K, try 48K, then 64K.
+- At 64K, try 96K, then 128K.
+- At 128K, try 160K, then 200K. If already at 200K, test stability there first.
+
+Stop the server with **Ctrl+C** before each test. Run **one command** from the installation directory and check stability before moving up.
+
+| Context | Test command |
+|---|---|
+| 16K | `MAX_CONTEXT=16384 bash start.sh` |
+| 32K | `MAX_CONTEXT=32768 bash start.sh` |
+| 48K | `MAX_CONTEXT=49152 bash start.sh` |
+| 64K | `MAX_CONTEXT=65536 bash start.sh` |
+| 96K | `MAX_CONTEXT=98304 bash start.sh` |
+| 128K | `MAX_CONTEXT=131072 bash start.sh` |
+| 160K | `MAX_CONTEXT=163840 bash start.sh` |
+| 200K | `MAX_CONTEXT=204800 bash start.sh` |
+
+1. Check that `ctx=` in the server log matches the requested value. Wait for the model to load, then set the same limit in your client.
+2. In a second terminal or SSH session, monitor GPU memory, available RAM and swap while sending requests.
+
+   ```bash
+   watch -n 2 'nvidia-smi --query-gpu=name,memory.used,memory.free,utilization.gpu --format=csv; free -h'
+   ```
+
+3. Replay the same conversation at each setting, then test longer inputs close to the limit, leaving room for the reply. For example, a 46,684-token prompt leaves only 2,468 tokens at 48K. Use 64K to test a 4,096-token reply.
+4. Compare sustained generation speed (`tg`) across several runs with similar cache conditions. A brief speed peak or a successful startup alone cannot establish stability. If you see out-of-memory errors, heavy swapping or a sharp slowdown, return to the last stable setting.
+
+Each command sets `MAX_CONTEXT` for one launch. Stop with **Ctrl+C** and run `bash start.sh` to use your saved settings again.
 
 ## Updating the kit
 
 Stop the server and run `git pull` in the cloned repository. This updates the kit scripts. To refresh the generated launchers, back up custom settings and rerun the installer with the original destination and port.
+
+On Ubuntu, run `bash ubuntu/update_basalt_ubuntu.sh --check-only` from the repo to check the engine version. Stop Basalt and run `bash ubuntu/update_basalt_ubuntu.sh` to update. For a custom install, put the installation path immediately after the script name. The updater selects Basalt-Ada for RTX 40.
 
 **Ubuntu** — Startup preserves valid keys and regenerates missing, empty or placeholder keys. If a new key is generated, use **Copy key** in the Control Panel to update your clients.
 

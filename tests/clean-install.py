@@ -71,7 +71,7 @@ def ubuntu_fixture():
     package = tmp / "test.tar.gz"
     files = tmp / "release"
     put(files / "serve/server.py", "")
-    put(files / "requirements.txt", "")
+    put(files / "pyproject.toml", '[project]\ndependencies = ["numpy==2.5.3", "jinja2==3.1.6"]\n')
     put(files / "bin/basalt", """#!/bin/bash
 [[ $1 == --version ]] && exit 0
 [[ $1 == serve && -s $2 && -x $4 ]] || exit 9
@@ -81,9 +81,19 @@ echo ENGINE_OK
         archive.add(files, arcname="release")
     env.update(TEST_PYTHON=sys.executable, TEST_TAR=str(package), SKIP_MODEL_DOWNLOAD="1")
     env["PATH"] = str(tmp / "stubs") + ":" + env["PATH"]
-    for name, cmd in {"nvidia-smi": "echo 'RTX 5050, 8192, 12.0, 590.00'",
+    for name, cmd in {"nvidia-smi": """if [[ $1 == --query-gpu=compute_cap ]]; then
+    echo "$TEST_CAP"
+else
+    echo "RTX $TEST_GPU, 8192, $TEST_CAP, 590.00"
+fi""",
                       "getconf": "echo glibc 2.39", "apt-get": "exit 1", "sudo": "exit 1",
-                      "curl": 'cp "$TEST_TAR" "${!#}"'}.items():
+                      "curl": """if [[ $* == *huggingface.co/*/Qwen4-35B-A3B-NVFP4.basalt ]]; then
+    while [[ $# -gt 1 && $1 != --output ]]; do shift; done
+    printf test > "$2"
+else
+    [[ $* == *"$TEST_RELEASE"* ]] || exit 1
+    cp "$TEST_TAR" "${!#}"
+fi"""}.items():
         put(tmp / "stubs" / name, "#!/bin/bash\n" + cmd + "\n")
     put(tmp / "stubs/python3", """#!/bin/bash
 if [[ $1 == -m && $2 == venv ]]; then
@@ -91,13 +101,26 @@ if [[ $1 == -m && $2 == venv ]]; then
     cp "$0" "$3/bin/python3"
     exit 0
 fi
-[[ $1 == -m && $2 == pip ]] && exit 0
+if [[ $1 == -m && $2 == pip ]]; then
+    if [[ $4 == -- ]]; then
+        [[ $5 == numpy==2.5.3 && $6 == jinja2==3.1.6 ]] || exit 1
+        touch "$TEST_DEPS"
+    fi
+    exit 0
+fi
 [[ $1 == -c && $2 == *sys.version_info* ]] && exit 0
 exec "$TEST_PYTHON" "$@"
 """)
     replace(repo / "ubuntu/install_basalt_ubuntu.sh",
             "800395a6520157e02096d9397548e8da0f492077e13b4c8fbc409659132852a3",
             hashlib.sha256(package.read_bytes()).hexdigest())
+    replace(repo / "ubuntu/install_basalt_ubuntu.sh",
+            "652a6680997431c723e04b92adf223da6c6fd5e2a84b17902ddae185a9549b95",
+            hashlib.sha256(package.read_bytes()).hexdigest())
+    replace(repo / "ubuntu/download_model.sh", "size=34384266513", "size=4")
+    replace(repo / "ubuntu/download_model.sh",
+            "09bc931b1a7b8e2544fcc2b9d8c567f72e778fd4b4cbad0d7c21f7a74e3d07c0",
+            hashlib.sha256(b"test").hexdigest())
 
 
 with tempfile.TemporaryDirectory(prefix="Basalt clean ") as folder:
@@ -135,11 +158,20 @@ with tempfile.TemporaryDirectory(prefix="Basalt clean ") as folder:
             run(args, "HOAN TAT CAI DAT")
             launch = ["cmd", "/d", "/c", "call", dest / "start.bat"]
         else:
+            ada = dest != repo
+            env.update(TEST_GPU="4060" if ada else "5050", TEST_CAP="8.9" if ada else "12.0",
+                       SKIP_MODEL_DOWNLOAD="0", TEST_DEPS=str(dest / "deps-ok"),
+                       TEST_RELEASE=("KurrynDev13/Basalt-Ada/releases/download/v0.7.3-ada.5/basalt-v0.7.3-ada.5-linux-x64.tar.gz"
+                                     if ada else "jesdga95/basalt/releases/download/v0.7.3/basalt-v0.7.3-linux-x64.tar.gz"))
             run(["bash", repo / "install.sh"] + ([dest] if dest != repo else []), "Da cai Basalt")
+            assert (dest / ".basalt-compute").read_text().strip() == env["TEST_CAP"]
+            assert (dest / "deps-ok").exists()
+            assert (dest / "models/Qwen4-35B-A3B-NVFP4.basalt").read_bytes() == b"test"
             launch = ["bash", dest / "start.sh"]
         assert (dest / "serve/server.py").is_file()
         assert (dest / "kit/local_panel.html").is_file()
-        put(dest / "models/dummy model.basalt", "test")
+        if windows:
+            put(dest / "models/dummy model.basalt", "test")
         output = run(launch, "ENGINE_OK")
         assert "Control Panel (rieng tu)" in output and str(dest) in output
         print("PASS clean install and startup:", "default" if dest == repo else "custom")

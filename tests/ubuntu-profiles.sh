@@ -13,6 +13,13 @@ for row in "5050 8192 32768" "5060 8192 32768" "5070 12288 65536" "5080 16384 65
     [[ $result == *Blackwell* && $result == *"Max Context=$CTX "* ]]
     echo "PASS RTX $GPU"
 done
+nvidia-smi() { echo "NVIDIA GeForce RTX $GPU, $MEM, 8.9, 590.00"; }
+for row in "4060 8192 32768" "4070 12288 65536" "4080 16384 65536" "4090 24576 204800"; do
+    read -r GPU MEM CTX <<< "$row"
+    result=$(bash "$installer" --check)
+    [[ $result == *"Basalt-Ada v0.7.3-ada.5 / NVFP4"* && $result == *"Max Context=$CTX "* ]]
+    echo "PASS RTX $GPU"
+done
 nvidia-smi() { echo "RTX 3090, 24576, 8.6, 590.00"; }
 result=$(bash "$installer" --check)
 [[ $result == *Ampere* && $result == *"Max Context=204800 "* ]]

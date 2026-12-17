@@ -53,7 +53,7 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
     fi
     cap=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader,nounits | sed -n '1p')
     case "$cap" in
-        12.0)
+        8.9|12.0)
             repo=jesdga/Qwen4-35B-A3B-Basalt
             rev=fde27ca96fb02865c677d689a453ae23e826ddfb
             name=Qwen4-35B-A3B-NVFP4.basalt

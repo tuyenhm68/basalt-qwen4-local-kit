@@ -28,7 +28,7 @@ cd basalt-qwen4-local-kit
 | Hệ điều hành | GPU | Compute capability | Basalt | Model tự tải |
 |---|---|---|---|---|
 | Windows, Ubuntu | RTX 30 | 8.6 | [Ampere v0.7.2-ampere.1](https://github.com/dunkman/Basalt-Ampere/releases/tag/v0.7.2-ampere.1) | [Heretic Q4_K_S-MTP](https://huggingface.co/ristiisa/Qwen4-35B-A3B-Heretic-Q4_K_S-Basalt-Ampere) · 37.7 GB |
-| Windows | RTX 40 | 8.9 | [Ada v0.7.3-ada.5](https://github.com/KurrynDev13/Basalt-Ada/releases/tag/v0.7.3-ada.5) | [NVFP4](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) · 34.4 GB |
+| Windows, Ubuntu | RTX 40 | 8.9 | [Ada v0.7.3-ada.5](https://github.com/KurrynDev13/Basalt-Ada/releases/tag/v0.7.3-ada.5) | [NVFP4](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) · 34.4 GB |
 | Windows, Ubuntu | RTX 50 | 12.0 | [Basalt v0.7.3](https://github.com/jesdga95/basalt/releases/tag/v0.7.3) | [NVFP4](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) · 34.4 GB |
 
 ## Windows
@@ -109,7 +109,7 @@ OSC 52 gửi dữ liệu tới clipboard của máy đang mở SSH. Kiểm tra b
 
 ## Context mặc định theo VRAM
 
-| VRAM (MiB) | Windows RTX 30/40 | Windows RTX 50 | Ubuntu RTX 30/50 |
+| VRAM (MiB) | Windows RTX 30/40 | Windows RTX 50 | Ubuntu RTX 30/40/50 |
 |---|---:|---:|---:|
 | < 7500 | 8192 | 8192 | 8192 |
 | 7500–10999 | 16384 | 32768 | 32768 |
@@ -119,11 +119,48 @@ OSC 52 gửi dữ liệu tới clipboard của máy đang mở SSH. Kiểm tra b
 
 Các mức trên là số token khởi điểm cho một GPU. Máy dưới 8 GB VRAM có thể không nạp được model. Bộ cài chọn `--ple-io direct` khi hệ điều hành báo dưới 46 GiB RAM và `ram` từ ngưỡng đó. Khi đổi kiến trúc GPU, nên cài sang thư mục khác để tránh dùng nhầm binary cũ.
 
-Đặt context window của ứng dụng khách theo giá trị `ctx=` trong log server. Ví dụ, RTX 5050 8 GB mặc định dùng **32768** token. Giới hạn này bao gồm câu hỏi, lịch sử, dữ liệu công cụ và câu trả lời. Nếu riêng đầu vào đã vượt giới hạn, hãy tóm tắt hội thoại hoặc mở phiên mới.
+Đặt context window của ứng dụng khách theo giá trị `ctx=` trong log server. Giới hạn này bao gồm câu hỏi, lịch sử, dữ liệu công cụ và câu trả lời. Nếu riêng đầu vào đã vượt giới hạn, hãy tóm tắt hội thoại hoặc mở phiên mới.
+
+### Thử giới hạn context cho GPU NVIDIA trên Ubuntu
+
+Bộ cài Ubuntu tự nhận diện RTX 30 (compute capability 8.6), RTX 40 (8.9) và RTX 50 (12.0). Hãy bắt đầu từ mức mặc định theo VRAM ở bảng trên. Mức tối đa dùng ổn định còn phụ thuộc vào model, bộ nhớ khả dụng và tác vụ thực tế.
+
+Chạy `nvidia-smi` để xem tổng VRAM. Dựa vào giá trị `ctx=` trong log server để chọn mức thử tiếp theo, kể cả khi giá trị này khác mức mặc định của bộ cài. Quy trình này áp dụng chung cho các GPU NVIDIA được hỗ trợ.
+
+- Đang dùng 32K thì thử 48K, sau đó 64K.
+- Đang dùng 64K thì thử 96K, sau đó 128K.
+- Đang dùng 128K thì thử 160K, sau đó 200K. Nếu đã ở 200K, hãy kiểm tra độ ổn định tại mức này trước.
+
+Trước mỗi lần thử, dừng server bằng **Ctrl+C**. Chạy **một lệnh** trong thư mục cài đặt và kiểm tra độ ổn định trước khi tăng tiếp.
+
+| Context | Lệnh thử |
+|---|---|
+| 16K | `MAX_CONTEXT=16384 bash start.sh` |
+| 32K | `MAX_CONTEXT=32768 bash start.sh` |
+| 48K | `MAX_CONTEXT=49152 bash start.sh` |
+| 64K | `MAX_CONTEXT=65536 bash start.sh` |
+| 96K | `MAX_CONTEXT=98304 bash start.sh` |
+| 128K | `MAX_CONTEXT=131072 bash start.sh` |
+| 160K | `MAX_CONTEXT=163840 bash start.sh` |
+| 200K | `MAX_CONTEXT=204800 bash start.sh` |
+
+1. Kiểm tra `ctx=` trong log server có đúng với mức vừa chọn. Chờ model tải xong rồi đặt cùng giới hạn trong ứng dụng khách.
+2. Mở terminal hoặc phiên SSH thứ hai để theo dõi VRAM, RAM khả dụng và swap trong lúc gửi yêu cầu.
+
+   ```bash
+   watch -n 2 'nvidia-smi --query-gpu=name,memory.used,memory.free,utilization.gpu --format=csv; free -h'
+   ```
+
+3. Thử lại cùng một hội thoại ở mỗi mức, sau đó tăng dần độ dài đầu vào đến gần giới hạn và chừa chỗ cho câu trả lời. Ví dụ, với đầu vào 46.684 token, mức 48K chỉ còn 2.468 token. Hãy thử 64K nếu cần dành 4.096 token cho câu trả lời.
+4. So sánh tốc độ sinh token (`tg`) duy trì qua nhiều lượt với điều kiện cache tương đương. Chỉ dựa vào tốc độ đỉnh hoặc việc server khởi động thành công thì chưa đủ để đánh giá độ ổn định. Nếu hết bộ nhớ, máy dùng nhiều swap hoặc tốc độ giảm mạnh, hãy quay lại mức ổn định gần nhất.
+
+Mỗi lệnh chỉ đặt `MAX_CONTEXT` cho lần chạy đó. Để dùng lại cấu hình đã lưu, dừng bằng **Ctrl+C** rồi chạy `bash start.sh`.
 
 ## Cập nhật bộ script
 
 Dừng server rồi chạy `git pull` trong thư mục đã clone để cập nhật bộ script. Nếu cần tạo lại các script khởi động trong thư mục cài đặt, hãy sao lưu tùy chỉnh và chạy lại bộ cài với đường dẫn và cổng cũ.
+
+Trên Ubuntu, chạy `bash ubuntu/update_basalt_ubuntu.sh --check-only` từ thư mục repo để kiểm tra phiên bản engine. Dừng Basalt rồi chạy `bash ubuntu/update_basalt_ubuntu.sh` để cập nhật. Nếu cài ở thư mục khác, thêm đường dẫn cài đặt ngay sau tên script. Trình cập nhật tự chọn Basalt-Ada cho RTX 40.
 
 **Ubuntu** — Script giữ khóa hợp lệ và tự tạo khóa mới nếu thiếu, trống hoặc còn giá trị mẫu. Khi có thông báo tạo khóa mới, dùng **Copy key** trong Control Panel để cập nhật ứng dụng khách.
 
