@@ -12,8 +12,7 @@ with tempfile.TemporaryDirectory(prefix="Basalt local ") as tmp:
     (root / "windows").mkdir()
     (root / "kit").mkdir()
     (root / "windows/Install-Basalt-Windows.ps1").write_text("""
-param([switch]$SkipStrataIntegration)
-if (!$SkipStrataIntegration) { exit 1 }
+if ($args.Count) { exit 1 }
 'installed'
 Set-Content kit/Start-Qwen4.bat -Encoding ascii -Value '@echo server %BASALT_CHECK_UPDATES%', '@exit /b 0'
 """)

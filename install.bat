@@ -7,7 +7,7 @@ if not exist "windows\Install-Basalt-Windows.ps1" (
     pause
     exit /b 1
 )
-"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "windows\Install-Basalt-Windows.ps1" -SkipStrataIntegration %*
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "windows\Install-Basalt-Windows.ps1" %*
 set "RESULT=%ERRORLEVEL%"
 popd
 if "%~1"=="" pause

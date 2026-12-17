@@ -7,8 +7,7 @@
     [switch]$CheckOnly,
     [switch]$ModelOnly,
     [switch]$SkipModelDownload,
-    [switch]$SkipCondaInit,
-    [switch]$SkipStrataIntegration
+    [switch]$SkipCondaInit
 )
 
 $ErrorActionPreference = "Stop"
@@ -182,7 +181,7 @@ $ModelDir = Join-Path $InstallDir "models"
 
 
 # 2. Kiem tra dieu kien phan cung (Pre-flight Checks)
-Write-Host "`n[1/7] Kiem tra phan cung GPU, RAM va o dia..." -ForegroundColor Yellow
+Write-Host "`n[1/6] Kiem tra phan cung GPU, RAM va o dia..." -ForegroundColor Yellow
 
 $NvidiaSmi = Get-Command "nvidia-smi.exe" -ErrorAction SilentlyContinue
 if (-not $NvidiaSmi) {
@@ -268,7 +267,7 @@ if (!$ApiKey) { $ApiKey = Get-BasaltInstallKey $InstallDir }
 New-Item -ItemType Directory -Force -Path $BinDir, $ModelDir | Out-Null
 
 # 3. Kiem tra Conda & tao moi truong Python 3.12
-Write-Host "`n[2/7] Thiet lap moi truong Conda Python 3.12 ('$CondaEnvName')..." -ForegroundColor Yellow
+Write-Host "`n[2/6] Thiet lap moi truong Conda Python 3.12 ('$CondaEnvName')..." -ForegroundColor Yellow
 $CondaHelper = Join-Path $PSScriptRoot 'Find-Conda.ps1'
 $CondaCmd = & $CondaHelper
 Write-Host "Conda: $CondaCmd"
@@ -297,7 +296,7 @@ function Invoke-EnvPython {
 }
 Invoke-EnvPython -c "import sys; sys.exit(sys.version_info[:2] < (3,12))"
 
-Write-Host "[3/7] Kiem tra Basalt Windows x64..."
+Write-Host "[3/6] Kiem tra Basalt Windows x64..."
 $BasaltExe = Join-Path $BinDir 'basalt.exe'
 $Server = Join-Path $InstallDir 'serve\server.py'
 if (!(Test-Path -LiteralPath $BasaltExe) -or !(Test-Path -LiteralPath $Server)) {
@@ -325,7 +324,7 @@ if (!(Test-Path -LiteralPath $BasaltExe) -or !(Test-Path -LiteralPath $Server)) 
     Write-Warning "Giu binary co san. Hay kiem tra ban nay phu hop voi $Repo hoac dung thu muc moi."
 }
 
-Write-Host "[4/7] Cai phu thuoc Python va CUDA 13..."
+Write-Host "[4/6] Cai phu thuoc Python va CUDA 13..."
 $Requirements = Join-Path $InstallDir 'requirements.txt'
 if (Test-Path -LiteralPath $Requirements) {
     Invoke-EnvPython -m pip --disable-pip-version-check --no-input install -r $Requirements
@@ -346,7 +345,7 @@ foreach ($Name in 'cudart64_13.dll','cublas64_13.dll','cublasLt64_13.dll') {
 }
 
 # 6. Sinh file Start-Qwen4.bat theo dung cau hinh may & mo Firewall (tuy chon)
-Write-Host "`n[5/7] Tao script khoi chay nhanh Start-Qwen4.bat..." -ForegroundColor Yellow
+Write-Host "`n[5/6] Tao script khoi chay nhanh Start-Qwen4.bat..." -ForegroundColor Yellow
 $KitDir = Join-Path $InstallDir 'kit'
 New-Item -ItemType Directory -Force -Path $KitDir | Out-Null
 $StartBatPath = Join-Path $KitDir "Start-Qwen4.bat"
@@ -416,27 +415,10 @@ foreach ($name in 'start.bat','kit\local_panel.py','kit\local_panel.html') {
     }
 }
 
-Write-Host "[6/7] Kiem tra model Qwen4..."
+Write-Host "[6/6] Kiem tra model Qwen4..."
 if (!$SkipModelDownload) {
     Receive-BasaltModel $ModelDir $Pack $ModelUrl $ModelSize $ModelHash
 }
-Write-Host "[7/7] Hoan tat cau hinh"
-if (!$SkipStrataIntegration) {
-    try {
-        foreach ($File in 'Start-Strata.ps1','Install-StrataLauncher.ps1') {
-            $Source = Join-Path $PSScriptRoot $File
-            $Destination = Join-Path $KitDir $File
-            if (!(Test-Path -LiteralPath $Source -PathType Leaf)) { throw "Thieu $Source" }
-            if ([IO.Path]::GetFullPath($Source) -ne [IO.Path]::GetFullPath($Destination)) {
-                Copy-Item -LiteralPath $Source -Destination $Destination -Force
-            }
-        }
-        & (Join-Path $PSScriptRoot 'Install-StrataLauncher.ps1') -IfInstalled
-    } catch {
-        Write-Warning "Khong the tich hop Strata. Basalt van dung duoc. Chay lai Install-StrataLauncher.ps1. $($_.Exception.Message)"
-    }
-}
-
 if ($OpenFirewall) {
     New-NetFirewallRule -DisplayName "Basalt LLM Server ($Port)" -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Private,Domain -ErrorAction SilentlyContinue | Out-Null
     Write-Host "  - Da mo cong $Port tren Windows Firewall cho mang LAN." -ForegroundColor Green

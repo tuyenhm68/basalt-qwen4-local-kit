@@ -101,13 +101,6 @@ command -v flock >/dev/null || packages+=(util-linux)
 if ! venv_ready && ! find_base; then
     packages+=(python3 python3-venv)
 fi
-clipboard=""
-if [[ -n ${WAYLAND_DISPLAY:-} ]]; then
-    command -v wl-copy >/dev/null || clipboard=wl-clipboard
-elif [[ -n ${DISPLAY:-} ]]; then
-    command -v xclip >/dev/null || command -v xsel >/dev/null || clipboard=xclip
-fi
-if [[ -n $clipboard ]]; then echo "Clipboard (tuy chon): $clipboard"; fi
 echo "Goi he thong can cai: ${packages[*]:-khong co}"
 
 # Reject incompatible Linux runtimes before installing packages or downloading CUDA.
@@ -118,21 +111,15 @@ if ! dpkg --compare-versions "${glibc##* }" ge 2.38; then
 fi
 if [[ ${1:-} == --check ]]; then exit 0; fi
 mkdir -p "$INSTALL_DIR/bin" "$INSTALL_DIR/models"
-if (( ${#packages[@]} )) || [[ -n $clipboard ]]; then
+if (( ${#packages[@]} )); then
     elevate=()
     if (( EUID != 0 )); then
-        (( ! ${#packages[@]} )) || command -v sudo >/dev/null || { echo "Can sudo de cai goi he thong." >&2; exit 1; }
+        command -v sudo >/dev/null || { echo "Can sudo de cai goi he thong." >&2; exit 1; }
         elevate=(sudo)
     fi
     apt=("${elevate[@]}" env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get -o Acquire::Retries=3 -o DPkg::Lock::Timeout=120)
-    if (( ${#packages[@]} )); then
-        "${apt[@]}" update
-        "${apt[@]}" install -y --no-install-recommends "${packages[@]}"
-    fi
-    if [[ -n $clipboard ]]; then
-        "${apt[@]}" install -y --no-install-recommends "$clipboard" ||
-            echo "Chua cai duoc clipboard. Thu sudo apt install $clipboard." >&2
-    fi
+    "${apt[@]}" update
+    "${apt[@]}" install -y --no-install-recommends "${packages[@]}"
     hash -r
 fi
 if ! venv_ready; then
