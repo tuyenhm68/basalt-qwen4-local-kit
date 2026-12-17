@@ -258,7 +258,7 @@ if ($ComputeCap -eq '8.6') {
 }
 $ModelUrl = "https://huggingface.co/$ModelRepo/resolve/$Revision/$Pack"
 $RuntimeFiles = 'start.bat','kit\local_panel.py','kit\local_panel.html',
-    'kit\basalt_update.py','windows\Find-Conda.ps1','windows\Update-Basalt-Windows.ps1'
+    'kit\basalt_update.py','windows\Find-Conda.ps1','windows\Update-Basalt-Windows.ps1','windows\Upgrade-Launcher.ps1'
 if (!$ModelOnly -and !$CheckOnly) {
     foreach ($name in $RuntimeFiles) {
         $src = Join-Path $PSScriptRoot "..\$name"

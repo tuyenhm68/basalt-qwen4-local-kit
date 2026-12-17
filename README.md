@@ -130,7 +130,16 @@ The command-line argument takes priority over `MAX_CONTEXT`, followed by the sav
 | PowerShell | `.\start.bat 512K` | `$env:MAX_CONTEXT='512K'` then `.\start.bat` | `Remove-Item Env:MAX_CONTEXT` |
 | Ubuntu | `bash start.sh 512K` | `MAX_CONTEXT=524288 bash start.sh` | Applies to that command only. If exported, run `unset MAX_CONTEXT`. |
 
-**Existing installations.** After `git pull` on Windows, rerun `install.bat` in the same installation folder to regenerate the launcher with override support. Back up manual edits first. On Ubuntu, installations in the repo can use the new `start.sh` immediately after pulling. With the variable cleared, run `start.bat` or `bash start.sh` without arguments to use the saved setting.
+**Already installed in the cloned repo?** Stop Basalt and run these commands in PowerShell from the repo root. You can skip reinstalling.
+
+```powershell
+git pull
+.\start.bat 512K
+```
+
+On the first launch, Windows backs up the active legacy launcher as `*.bat.<id>.bak` beside the original and makes its fixed `MAX_CONTEXT` value a fallback. The saved default, key, port and Conda settings stay intact. Keep the backup private because it may contain the API key. If you installed outside the repo, rerun the installer with the original destination to refresh that copy.
+
+On Ubuntu, run `bash start.sh 512K` after pulling in the installation folder. On either system, clear the environment variable and start without arguments to use the saved setting.
 
 ### Test context limits on NVIDIA GPUs
 

@@ -35,6 +35,8 @@ models/.download.lock
 /Start-Qwen4.bat
 /run_qwen.bat
 /*.bat.*bak
+/kit/*.bat.*.tmp
+/*.bat.*.tmp
 /ask.bat
 /Find-Conda.ps1
 /Update-Basalt-Windows.ps1

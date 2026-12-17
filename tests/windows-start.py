@@ -36,9 +36,23 @@ Set-Content kit/Start-Qwen4.bat -Encoding ascii -Value '@echo server %BASALT_CHE
     assert "server" not in run("export", code=2)
     (root / "kit/Start-Qwen4.bat").rename(root / "Start-Qwen4.bat")
     assert run() == "server 0"
-    (root / "Start-Qwen4.bat").write_text('@echo off\nset "MAX_CONTEXT=204800"\n')
-    run("512K", code=2)
     repo = Path(__file__).resolve().parents[1]
+    shutil.copy(repo / "windows/Upgrade-Launcher.ps1", root / "windows")
+    for name in ("Start-Qwen4.bat", "run_qwen.bat", "kit/Start-Qwen4.bat"):
+        server = root / name
+        setting = b'set MAX_CONTEXT=204800' if name == "run_qwen.bat" else b'set "MAX_CONTEXT=204800"'
+        old = b'@echo off\r\nrem \xe9\r\nset "MY_API_KEY=test-only"\r\n' + setting + b'\r\necho ctx=%MAX_CONTEXT%\r\nexit /b 0\r\n'
+        server.write_bytes(old)
+        assert run("512K").endswith("ctx=524288")
+        assert run() == "ctx=204800"
+        assert server.read_bytes() == old.replace(setting, b'if not defined MAX_CONTEXT ' + setting)
+        assert [b.read_bytes() for b in server.parent.glob(server.name + ".*.bak")] == [old]
+        server.unlink()
+    custom = root / "Start-Qwen4.bat"
+    custom.write_text('set MAX_CONTEXT=12345\nset MAX_CONTEXT=204800\n')
+    original = custom.read_bytes()
+    run("512K", code=2)
+    assert custom.read_bytes() == original
     for name in ("local_panel.py", "local_panel.html"):
         shutil.copy(repo / "kit" / name, root / "kit")
     (root / "kit/Find-Conda.ps1").write_text("'" + sys.executable.replace("'", "''") + "'")

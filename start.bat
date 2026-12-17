@@ -13,16 +13,21 @@ if not exist "%SERVER%" (
     if "%~1"=="" pause
     exit /b 1
 )
-if not defined MAX_CONTEXT goto launch
+if not defined MAX_CONTEXT goto upgrade
 set "TOKENS="
 for /f %%T in ('powershell.exe -NoProfile -Command "if ($env:MAX_CONTEXT -match '\A([1-9][0-9]{0,6})([KM]?)\z') { $n=[long]$Matches[1]; if ($Matches[2] -eq 'K') {$n*=1024} elseif ($Matches[2] -eq 'M') {$n*=1048576}; if ($n -ge 8192 -and $n -le 1048576) {$n} }"') do set "TOKENS=%%T"
 if not defined TOKENS goto invalid
 set "MAX_CONTEXT=%TOKENS%"
-findstr /i /r /b /c:"set .MAX_CONTEXT=" /c:"set MAX_CONTEXT=" "%SERVER%" >nul && (
-    echo [LOI] Launcher cu ghi de MAX_CONTEXT. Chay lai install.bat de cap nhat. 1>&2
+:upgrade
+findstr /i /r /b /c:"[ @	]*set[ 	][ 	]*.MAX_CONTEXT=" /c:"[ @	]*set[ 	][ 	]*MAX_CONTEXT=" "%SERVER%" >nul
+if errorlevel 2 goto upgrade_failed
+if errorlevel 1 goto launch
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "windows\Upgrade-Launcher.ps1" "%SERVER%"
+if not errorlevel 1 goto launch
+:upgrade_failed
+    echo [LOI] Khong the nang cap launcher. Kiem tra quyen ghi va dong MAX_CONTEXT. 1>&2
     popd
     exit /b 2
-)
 :launch
 if not exist "kit\local_panel.py" goto direct
 set "PANEL_PY="

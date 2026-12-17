@@ -130,7 +130,16 @@ Tham số dòng lệnh được ưu tiên trước `MAX_CONTEXT`, sau đó mới
 | PowerShell | `.\start.bat 512K` | `$env:MAX_CONTEXT='512K'` rồi chạy `.\start.bat` | `Remove-Item Env:MAX_CONTEXT` |
 | Ubuntu | `bash start.sh 512K` | `MAX_CONTEXT=524288 bash start.sh` | Chỉ áp dụng cho lệnh đó. Nếu đã dùng `export`, chạy `unset MAX_CONTEXT`. |
 
-**Máy đã cài trước đó.** Sau khi chạy `git pull` trên Windows, chạy lại `install.bat` vào đúng thư mục cũ để tạo launcher hỗ trợ ghi đè. Sao lưu tùy chỉnh thủ công trước khi cài lại. Trên Ubuntu, nếu cài ngay trong repo, có thể dùng `start.sh` mới sau khi kéo code. Khi không truyền tham số và đã xóa biến, chạy `start.bat` hoặc `bash start.sh` để dùng cấu hình đã lưu.
+**Nếu đã cài ngay trong repo đã clone**, hãy dừng Basalt rồi chạy hai lệnh sau trong PowerShell tại thư mục gốc của repo. Bạn có thể bỏ qua bước cài lại.
+
+```powershell
+git pull
+.\start.bat 512K
+```
+
+Ở lần chạy đầu tiên, Windows sao lưu launcher cũ đang dùng thành `*.bat.<id>.bak` bên cạnh file gốc và chuyển giá trị `MAX_CONTEXT` cố định thành giá trị mặc định. Context đã lưu, API key, cổng và cấu hình Conda được giữ nguyên. Giữ kín bản sao lưu vì file này có thể chứa API key. Nếu đã cài ngoài repo, chạy lại bộ cài với đúng thư mục đích cũ để cập nhật bản sao đó.
+
+Trên Ubuntu, chạy `bash start.sh 512K` sau khi kéo code trong thư mục cài đặt. Trên cả hai hệ điều hành, xóa biến môi trường và khởi động không kèm tham số để dùng cấu hình đã lưu.
 
 ### Thử giới hạn context trên GPU NVIDIA
 
