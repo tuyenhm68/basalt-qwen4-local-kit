@@ -3,10 +3,26 @@ if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 set -euo pipefail
 here=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 export BASALT_CHECK_UPDATES=0
-usage() { echo 'Dung: bash start.sh [start|key|url|model|8K-1M|8192-1048576]' >&2; exit 2; }
-(( $# <= 1 )) || usage
+help_text() {
+    cat <<'EOF'
+Usage: bash start.sh [context]
+Enter a whole number from 8192 to 1048576 tokens, or use 8K to 1M.
+Examples:
+  bash start.sh              Use the configured context
+  bash start.sh 512K         Use 524288 tokens
+  bash start.sh 524288       Same as 512K
+Other commands: bash start.sh key, bash start.sh url, bash start.sh model
+EOF
+}
+usage() {
+    echo "[ERROR] ${1:-Invalid context size. Check the argument or MAX_CONTEXT.}" >&2
+    help_text >&2
+    exit 2
+}
+(( $# <= 1 )) || usage 'Too many arguments. Write 512K without a space.'
 action="${1:-start}"
 case "$action" in
+    -h|--help) help_text; exit 0 ;;
     start|key|url|model) ;;
     *) MAX_CONTEXT=$action; action=start ;;
 esac

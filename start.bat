@@ -2,8 +2,17 @@
 setlocal DisableDelayedExpansion
 pushd "%~dp0" || exit /b 1
 set "BASALT_CHECK_UPDATES=0"
-if not "%~2"=="" goto invalid
+if not "%~2"=="" goto extra
+if /i "%~1"=="--help" goto help
+if /i "%~1"=="-h" goto help
+if "%~1"=="/?" goto help
 if not "%~1"=="" if /i not "%~1"=="start" set "MAX_CONTEXT=%~1"
+if not defined MAX_CONTEXT goto server
+set "TOKENS="
+for /f %%T in ('powershell.exe -NoProfile -Command "if ($env:MAX_CONTEXT -match '\A([1-9][0-9]{0,6})([KM]?)\z') { $n=[long]$Matches[1]; if ($Matches[2] -eq 'K') {$n*=1024} elseif ($Matches[2] -eq 'M') {$n*=1048576}; if ($n -ge 8192 -and $n -le 1048576) {$n} }"') do set "TOKENS=%%T"
+if not defined TOKENS goto invalid
+set "MAX_CONTEXT=%TOKENS%"
+:server
 set "SERVER=kit\Start-Qwen4.bat"
 if not exist "%SERVER%" set "SERVER=Start-Qwen4.bat"
 if not exist "%SERVER%" set "SERVER=run_qwen.bat"
@@ -13,12 +22,6 @@ if not exist "%SERVER%" (
     if "%~1"=="" pause
     exit /b 1
 )
-if not defined MAX_CONTEXT goto upgrade
-set "TOKENS="
-for /f %%T in ('powershell.exe -NoProfile -Command "if ($env:MAX_CONTEXT -match '\A([1-9][0-9]{0,6})([KM]?)\z') { $n=[long]$Matches[1]; if ($Matches[2] -eq 'K') {$n*=1024} elseif ($Matches[2] -eq 'M') {$n*=1048576}; if ($n -ge 8192 -and $n -le 1048576) {$n} }"') do set "TOKENS=%%T"
-if not defined TOKENS goto invalid
-set "MAX_CONTEXT=%TOKENS%"
-:upgrade
 findstr /i /r /b /c:"[ @	]*set[ 	][ 	]*.MAX_CONTEXT=" /c:"[ @	]*set[ 	][ 	]*MAX_CONTEXT=" "%SERVER%" >nul
 if errorlevel 2 goto upgrade_failed
 if errorlevel 1 goto launch
@@ -42,7 +45,23 @@ call "%SERVER%"
 set "RESULT=%ERRORLEVEL%"
 popd
 exit /b %RESULT%
+:extra
+echo [ERROR] Too many arguments. Write 512K without a space.
+goto usage_error
 :invalid
-echo [LOI] Dung: start.bat [8K-1M hoac 8192-1048576]. Chay install.bat de cai dat.
+echo [ERROR] Invalid context size. Check the argument or MAX_CONTEXT.
+:usage_error
+set "RESULT=2"
+goto usage
+:help
+set "RESULT=0"
+:usage
+echo Usage: start.bat [context]
+echo Enter a whole number from 8192 to 1048576 tokens, or use 8K to 1M.
+echo Examples:
+echo   start.bat              Use the configured context
+echo   start.bat 512K         Use 524288 tokens
+echo   start.bat 524288       Same as 512K
+echo   .\start.bat 512K       PowerShell
 popd
-exit /b 2
+exit /b %RESULT%

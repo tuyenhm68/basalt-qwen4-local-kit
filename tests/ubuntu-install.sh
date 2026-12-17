@@ -8,6 +8,9 @@ export HOME="$tmp/test home"
 root="$tmp/repo with spaces"
 mkdir -p "$HOME" "$root"
 cp -R "$repo/ubuntu" "$repo/kit" "$repo/start.sh" "$repo/install.sh" "$root/"
+[[ $(bash "$root/start.sh" --help) == *"Usage: bash start.sh"* ]]
+if hint=$(bash "$root/start.sh" 512 K 2>&1); then exit 1; else [[ $? == 2 ]]; fi
+[[ $hint == *"Too many arguments"*'bash start.sh 512K'* ]]
 if bash "$root/start.sh" 2>/dev/null; then exit 1; fi
 [[ ! -e "$root/.basalt-config" ]]
 printf 'import sys\nsys.exit(1)\n' > "$root/kit/basalt_update.py"
@@ -58,7 +61,8 @@ output=$(bash "$root/install.sh" </dev/null)
 [[ -f "$root/.basalt-config" && $output != *"PASS resolved key"* && $output != *"Control Panel (rieng tu)"* ]]
 if bash "$root/start.sh" install 2>/dev/null; then exit 1; fi
 for bad in 7K 1048577 1.5M 0 2M; do
-    if bash "$root/start.sh" "$bad" 2>/dev/null; then exit 1; fi
+    if hint=$(bash "$root/start.sh" "$bad" 2>&1); then exit 1; else [[ $? == 2 ]]; fi
+    [[ $hint == *"Invalid context size"*'bash start.sh 512K'* ]]
 done
 [[ $(MAX_CONTEXT=1M bash "$root/start.sh" </dev/null) == *"Max Context : 1048576 tokens"* ]]
 [[ $(MAX_CONTEXT=65536 bash "$root/start.sh" 512k </dev/null) == *"Max Context : 524288 tokens"* ]]

@@ -23,6 +23,8 @@ Set-Content kit/Start-Qwen4.bat -Encoding ascii -Value '@echo server %BASALT_CHE
         assert result.returncode == code, result
         return result.stdout.strip()
 
+    assert "Usage: start.bat" in run("--help")
+    assert "start.bat 512K" in run("512", "K", code=2)
     assert "install.bat" in run(code=1)
     assert not (root / "kit/Start-Qwen4.bat").exists()
     output = run(script="install.bat")
@@ -31,8 +33,8 @@ Set-Content kit/Start-Qwen4.bat -Encoding ascii -Value '@echo server %BASALT_CHE
     assert run() == "server 0"
     assert run("start") == "server 0"
     for bad in ("7K", "1048577", "1.5M", "0", "2M"):
-        run(bad, code=2)
-    run("512K", "extra", code=2)
+        assert "Invalid context size" in run(bad, code=2)
+    assert "Too many arguments" in run("512K", "extra", code=2)
     assert "server" not in run("export", code=2)
     (root / "kit/Start-Qwen4.bat").rename(root / "Start-Qwen4.bat")
     assert run() == "server 0"
@@ -63,5 +65,5 @@ Set-Content kit/Start-Qwen4.bat -Encoding ascii -Value '@echo server %BASALT_CHE
     panel.write_bytes(panel.read_bytes().replace(b"port=8089", b"port=0"))
     result = run()
     assert "Control Panel (rieng tu)" in result and result.endswith("server") and "test-only" not in result
-    assert "install.bat" in run("install", code=2)
+    assert "start.bat 512K" in run("install", code=2)
     print("PASS Windows direct startup, first install and legacy launcher")
