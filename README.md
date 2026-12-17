@@ -143,6 +143,12 @@ Stop the server with **Ctrl+C** before each test. Run **one command** from the i
 | 128K | `MAX_CONTEXT=131072 bash start.sh` |
 | 160K | `MAX_CONTEXT=163840 bash start.sh` |
 | 200K | `MAX_CONTEXT=204800 bash start.sh` |
+| 256K | `MAX_CONTEXT=262144 bash start.sh` |
+| 512K | `MAX_CONTEXT=524288 bash start.sh` |
+| 768K | `MAX_CONTEXT=786432 bash start.sh` |
+| 1M | `MAX_CONTEXT=1048576 bash start.sh` |
+
+**Testing beyond 200K.** The [Qwen4-35B-A3B NVFP4 model card](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) lists a maximum of 1,048,576 tokens. Check that your model and engine version support the target window. Once 200K is stable, try 256K, 512K, 768K and 1M in order. Repeat the checks below at each step. Even with 32 GB of VRAM and 128 GB of RAM, a full 1M request may exceed available memory. These tests leave the installer defaults unchanged.
 
 1. Check that `ctx=` in the server log matches the requested value. Wait for the model to load, then set the same limit in your client.
 2. In a second terminal or SSH session, monitor GPU memory, available RAM and swap while sending requests.

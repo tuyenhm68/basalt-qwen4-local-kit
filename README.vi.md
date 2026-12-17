@@ -143,6 +143,12 @@ Trước mỗi lần thử, dừng server bằng **Ctrl+C**. Chạy **một lệ
 | 128K | `MAX_CONTEXT=131072 bash start.sh` |
 | 160K | `MAX_CONTEXT=163840 bash start.sh` |
 | 200K | `MAX_CONTEXT=204800 bash start.sh` |
+| 256K | `MAX_CONTEXT=262144 bash start.sh` |
+| 512K | `MAX_CONTEXT=524288 bash start.sh` |
+| 768K | `MAX_CONTEXT=786432 bash start.sh` |
+| 1M | `MAX_CONTEXT=1048576 bash start.sh` |
+
+**Thử nghiệm trên 200K.** [Tài liệu Qwen4-35B-A3B NVFP4](https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt) công bố giới hạn 1.048.576 token. Hãy kiểm tra xem model và phiên bản engine đang dùng có hỗ trợ mức muốn thử hay không. Khi 200K đã ổn định, lần lượt thử 256K, 512K, 768K và 1M. Lặp lại các bước kiểm tra bên dưới ở từng mức. Ngay cả máy có 32 GB VRAM và 128 GB RAM cũng có thể thiếu bộ nhớ khi xử lý yêu cầu dài tới 1M token. Các lệnh thử giữ nguyên cấu hình mặc định của bộ cài.
 
 1. Kiểm tra `ctx=` trong log server có đúng với mức vừa chọn. Chờ model tải xong rồi đặt cùng giới hạn trong ứng dụng khách.
 2. Mở terminal hoặc phiên SSH thứ hai để theo dõi VRAM, RAM khả dụng và swap trong lúc gửi yêu cầu.
