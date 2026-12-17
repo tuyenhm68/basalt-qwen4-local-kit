@@ -19,7 +19,7 @@ echo "   BASALT + QWEN4-35B-A3B ONE-CLICK INSTALLER (UBUNTU)    "
 echo "=========================================================="
 
 if [[ ${1:-} != --check ]]; then
-    if [[ "$INSTALL_DIR" == -* ]]; then echo "Dung: bash start.sh install [--check | THU_MUC]" >&2; exit 1; fi
+    if [[ "$INSTALL_DIR" == -* ]]; then echo "Dung: bash install.sh [--check | THU_MUC]" >&2; exit 1; fi
     mkdir -p -- "$INSTALL_DIR"
     INSTALL_DIR=$(cd -- "$INSTALL_DIR" && pwd -P)
 fi
@@ -190,7 +190,7 @@ mkdir -p "$INSTALL_DIR/kit"
 for file in download_model.sh python-env.sh start_qwen4.sh; do
     install -m 755 "$SCRIPT_DIR/$file" "$INSTALL_DIR/kit/$file"
 done
-for file in local_panel.py local_panel.html; do
+for file in local_panel.py local_panel.html ubuntu_config.py; do
     if [[ ! "$SCRIPT_DIR/../kit/$file" -ef "$INSTALL_DIR/kit/$file" ]]; then
         install -m 644 "$SCRIPT_DIR/../kit/$file" "$INSTALL_DIR/kit/$file"
     fi
@@ -200,46 +200,7 @@ if [[ ! "$SCRIPT_DIR/../start.sh" -ef "$INSTALL_DIR/start.sh" ]]; then
 fi
 umask 077
 config="$INSTALL_DIR/.basalt-config"
-# Preserve local settings without executing an existing shell config.
-BASALT_INSTALL_KEY="$API_KEY" "$PY_BIN" - "$config" "$PORT" "$MAX_CONTEXT" "$PLE_IO" <<'PY'
-import os, pathlib, re, secrets, shlex, sys, tempfile
-path, port, context, ple = sys.argv[1:]
-path = pathlib.Path(path)
-lines = path.read_text().splitlines() if path.exists() else []
-key = os.environ['BASALT_INSTALL_KEY']
-placeholders = {'', 'CHANGE-ME-BEFORE-LAN-USE', '{MY_API_KEY}', '$MY_API_KEY', '${MY_API_KEY}'}
-
-def missing_key(line):
-    raw = line.partition('=')[2].strip()
-    if raw.startswith('${MY_API_KEY:-') and raw.endswith('}'):
-        raw = raw[len('${MY_API_KEY:-'):-1]
-    try:
-        fields = shlex.split(raw, comments=True)
-    except ValueError:
-        return False
-    return not fields or (len(fields) == 1 and fields[0].strip() in placeholders)
-
-def set_default(name, value, replace=False):
-    for i, line in enumerate(lines):
-        if re.match(r'^\s*(?:export\s+)?'+name+'=', line):
-            placeholder = name == 'MY_API_KEY' and missing_key(line)
-            if not replace and not placeholder:
-                return
-            break
-    else:
-        i = len(lines)
-        lines.append('')
-    lines[i] = name+'=${'+name+':-'+shlex.quote(value)+'}'
-if key.strip() in placeholders:
-    key = ''
-set_default('MY_API_KEY', key or secrets.token_hex(16), bool(key))
-set_default('PORT', port or '8080', bool(port))
-set_default('MAX_CONTEXT', context)
-set_default('PLE_IO', ple)
-with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as f:
-    f.write('\n'.join(lines)+'\n')
-os.replace(f.name, path)
-PY
+BASALT_INSTALL_KEY="$API_KEY" "$PY_BIN" -I -B "$INSTALL_DIR/kit/ubuntu_config.py" "$config" "$PORT" "$MAX_CONTEXT" "$PLE_IO"
 echo "[6/6] Kiem tra model Qwen4..."
 if [[ ${SKIP_MODEL_DOWNLOAD:-0} != 1 ]]; then
     bash "$INSTALL_DIR/kit/download_model.sh" "$INSTALL_DIR"

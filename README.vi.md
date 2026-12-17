@@ -6,7 +6,7 @@ Bộ cài này chạy Qwen4-35B-A3B trên máy có GPU NVIDIA. Bộ cài chọn 
 
 **Windows** — Nhấp đúp `install.bat` để cài đặt. Sau đó, mỗi lần sử dụng chỉ cần mở `start.bat`.
 
-**Ubuntu** — Chạy `bash start.sh`. Lần đầu, script cài đặt và khởi động server.
+**Ubuntu** — Cài một lần bằng `bash install.sh`. Sau đó chạy `bash start.sh` mỗi khi cần sử dụng.
 
 Dùng `http://127.0.0.1:8080/v1` trên cùng máy hoặc `http://IP_LAN:8080/v1` từ máy khác trong mạng. Cả hai dùng `MY_API_KEY`. Launcher không mở tunnel Internet. Basalt lắng nghe trên mọi giao diện mạng, vì vậy chỉ cho phép truy cập từ mạng tin cậy trong tường lửa.
 
@@ -84,18 +84,26 @@ Launcher Windows mặc định bật nhận ảnh bằng `--vision dynamic`. N�
 Giải nén toàn bộ repo, mở Terminal tại thư mục gốc và chạy bằng tài khoản thường trên Ubuntu 24.04 trở lên (x86-64). Cần có driver NVIDIA R580 trở lên và kết nối Internet.
 
 ```bash
-bash start.sh
+bash install.sh
 ```
 
-Script tự cài các gói hệ thống còn thiếu bằng APT. Ubuntu có thể yêu cầu mật khẩu `sudo`. Không cần cài riêng Python, pip hoặc CUDA Toolkit. Script tạo môi trường `.venv` với Python 3.12 trở lên, kiểm tra Basalt và thư viện CUDA rồi tải model phù hợp. Nếu mất kết nối, chạy `bash start.sh install` để tải tiếp.
+Script tự cài các gói hệ thống còn thiếu bằng APT. Ubuntu có thể yêu cầu mật khẩu `sudo`. Không cần cài riêng Python, pip hoặc CUDA Toolkit. Script tạo môi trường `.venv` với Python 3.12 trở lên, kiểm tra Basalt và thư viện CUDA rồi tải model phù hợp. Nếu mất kết nối, chạy `bash install.sh` để tải tiếp.
 
 Basalt được cài ngay trong thư mục chứa `start.sh`. Hãy giải nén repo vào ổ đĩa còn đủ chỗ và giữ lại thư mục này sau khi cài. Khóa API ngẫu nhiên được lưu trong `./.basalt-config` với quyền `600`. Khi cài lại, script giữ khóa và cấu hình hiện có, thay khóa mẫu nếu còn. Dùng `API_KEY` hoặc `PORT` để ghi đè. Không chia sẻ tệp cấu hình.
 
-- Chỉ kiểm tra máy: `bash start.sh install --check`.
-- Cài vào thư mục khác: `bash start.sh install "/mnt/ssd/Basalt"`. Chạy các script trong thư mục đã chọn.
-- Dùng model có sẵn: `SKIP_MODEL_DOWNLOAD=1 bash start.sh install` rồi đặt tệp `.basalt` vào `./models/`.
+Trên máy đã cài trong repo, chạy `git pull` rồi `bash start.sh`. Script giữ khóa hợp lệ và tự tạo khóa mới nếu thiếu, trống hoặc còn giá trị mẫu. Khi có thông báo tạo khóa mới, dùng **Copy key** trong Control Panel để cập nhật ứng dụng khách.
 
-Nếu đã cài ở `~/basalt`, chạy `bash start.sh install ~/basalt` để tiếp tục dùng thư mục đó. Lệnh cài mặc định không di chuyển dữ liệu cũ.
+- Chỉ kiểm tra máy: `bash install.sh --check`.
+- Cài vào thư mục khác: `bash install.sh "/mnt/ssd/Basalt"`. Chạy các script trong thư mục đã chọn.
+- Dùng model có sẵn: `SKIP_MODEL_DOWNLOAD=1 bash install.sh` rồi đặt tệp `.basalt` vào `./models/`.
+
+Nếu đã cài ở `~/basalt`, chạy `bash install.sh ~/basalt` để tiếp tục dùng thư mục đó. Lệnh cài mặc định không di chuyển dữ liệu cũ.
+
+### 2. Khởi động Basalt và Control Panel
+
+```bash
+bash start.sh
+```
 
 ## Tải tiếp model
 
@@ -106,7 +114,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt
 ```
 
 ```bash
-bash start.sh install
+bash install.sh
 ```
 
 ## Control Panel nội bộ

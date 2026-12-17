@@ -7,7 +7,9 @@ trap 'rm -rf -- "$tmp"' EXIT
 export HOME="$tmp/test home"
 root="$tmp/repo with spaces"
 mkdir -p "$HOME" "$root"
-cp -R "$repo/ubuntu" "$repo/kit" "$repo/start.sh" "$root/"
+cp -R "$repo/ubuntu" "$repo/kit" "$repo/start.sh" "$repo/install.sh" "$root/"
+if bash "$root/start.sh" 2>/dev/null; then exit 1; fi
+[[ ! -e "$root/.basalt-config" ]]
 printf 'import sys\nsys.exit(1)\n' > "$root/kit/basalt_update.py"
 mkdir -p "$root"/{.venv/bin,bin,serve,models}
 unset API_KEY MY_API_KEY MAX_CONTEXT PORT PLE_IO
@@ -49,9 +51,12 @@ EOF
 touch "$root/serve/server.py" "$root/requirements.txt"
 cd "$tmp"
 run_install() {
-    bash "$root/start.sh" install </dev/null >/dev/null
+    bash "$root/install.sh" </dev/null >/dev/null
 }
 printf x > "$root/models/local.basalt"
+output=$(bash "$root/install.sh" </dev/null)
+[[ -f "$root/.basalt-config" && $output != *"PASS resolved key"* && $output != *"Control Panel (rieng tu)"* ]]
+if bash "$root/start.sh" install 2>/dev/null; then exit 1; fi
 [[ $(bash "$root/start.sh" </dev/null) == *"$root/models/local.basalt"* ]]
 [[ $(bash "$root/start.sh" </dev/null) == *"Control Panel (rieng tu)"*"$root/models/local.basalt"*"PASS resolved key"* ]]
 if bash "$root/start.sh" export 2>/dev/null; then exit 1; fi
@@ -63,7 +68,7 @@ for dir in "$root/kit" "$root/ubuntu"; do
     [[ $(bash "$dir/start_qwen4.sh") == *"$root/models/local.basalt"* ]]
     [[ $(bash "$dir/download_model.sh") == *"$root/models/local.basalt"* ]]
 done
-mv "$root/models/local.basalt" "$tmp/local.basalt"
+
 nvidia-smi() { echo 'RTX 5050, 8192, 12.0, 590.00'; }
 echo 'PASS repo default, direct startup and download'
 config="$root/.basalt-config"
@@ -73,7 +78,24 @@ config="$root/.basalt-config"
     [[ $MY_API_KEY =~ ^[0-9a-f]{32}$ && $PORT == 8080 && $MAX_CONTEXT == 32768 ]]
 )
 printf 'MY_API_KEY={MY_API_KEY}\nPORT=8080\nMAX_CONTEXT=32768\n' > "$config"
-if bash "$root/start.sh" >/dev/null 2>&1; then exit 1; fi
+mv "$root/ubuntu/install_basalt_ubuntu.sh" "$tmp/installer"
+for bad in '{MY_API_KEY}' '' "''" '"   "' '$MY_API_KEY' '${MY_API_KEY}' 'CHANGE-ME-BEFORE-LAN-USE' '${MY_API_KEY:-{MY_API_KEY}}' '"broken'; do
+    printf 'MY_API_KEY=%s\nPORT=8090\nMAX_CONTEXT=65536\n# local\n' "$bad" > "$config"
+    [[ $(bash "$root/start.sh") == *"PASS resolved key"* ]]
+    ( source "$config"; [[ $MY_API_KEY =~ ^[0-9a-f]{32}$ && $PORT == 8090 && $MAX_CONTEXT == 65536 ]] )
+    grep -q '^# local$' "$config"
+done
+cp "$config" "$tmp/saved"
+[[ $(MY_API_KEY='{MY_API_KEY}' bash "$root/start.sh") == *"PASS resolved key"* ]]
+cmp "$config" "$tmp/saved"
+printf 'PORT=8087\n' > "$config"
+[[ $(bash "$root/start.sh") == *"PASS resolved key"* ]]
+mv "$config" "$tmp/missing-key"
+[[ $(bash "$root/start.sh") == *"PASS resolved key"* ]]
+[[ $(stat -c %a "$config") == 600 ]]
+mv "$tmp/installer" "$root/ubuntu/install_basalt_ubuntu.sh"
+mv "$root/models/local.basalt" "$tmp/local.basalt"
+echo 'PASS automatic key repair and reuse without installer'
 run_install
 ( source "$config"; [[ $MY_API_KEY =~ ^[0-9a-f]{32}$ ]] )
 cp "$config" "$tmp/original"

@@ -6,7 +6,7 @@ Run Qwen4-35B-A3B locally on an NVIDIA GPU. The installer picks the Basalt build
 
 **Windows** — Double-click `install.bat` once to install. Then open `start.bat` whenever you want to run Basalt.
 
-**Ubuntu** — Run `bash start.sh`. The first run installs and starts the server.
+**Ubuntu** — Install once with `bash install.sh`. Then run `bash start.sh` whenever you want to use Basalt.
 
 Use `http://127.0.0.1:8080/v1` on this machine or `http://LAN_IP:8080/v1` from the LAN. Both use `MY_API_KEY`. The launcher opens no Internet tunnel. Basalt listens on all interfaces, so limit firewall access to trusted networks.
 
@@ -84,18 +84,26 @@ Windows launchers enable image input by default with `--vision dynamic`. If your
 Extract the entire repository and open a terminal at its root as a regular user on Ubuntu 24.04 or newer (x86-64). An NVIDIA R580 or newer driver and Internet access are required.
 
 ```bash
-bash start.sh
+bash install.sh
 ```
 
-The installer uses APT for missing system packages. Ubuntu may prompt for your `sudo` password. You do not need to install Python, pip or the CUDA Toolkit yourself. The script sets up a Python 3.12+ `.venv`, checks Basalt and the CUDA libraries, then downloads the appropriate model. Run `bash start.sh install` to resume interrupted downloads.
+The installer uses APT for missing system packages. Ubuntu may prompt for your `sudo` password. You do not need to install Python, pip or the CUDA Toolkit yourself. The script sets up a Python 3.12+ `.venv`, checks Basalt and the CUDA libraries, then downloads the appropriate model. Run `bash install.sh` to resume interrupted downloads.
 
 Basalt installs in the folder containing `start.sh`. Extract the repository to a drive with enough space and keep the folder after installation. A random API key is stored in `./.basalt-config` with mode `600`. Reinstalling preserves existing settings and keys, replacing the sample key if present. Use `API_KEY` or `PORT` to override them. Keep this file private.
 
-- Preview only: `bash start.sh install --check`.
-- Custom folder: `bash start.sh install "/mnt/ssd/Basalt"`. Run the installed scripts from that directory.
-- Bring your own model: run `SKIP_MODEL_DOWNLOAD=1 bash start.sh install` and put the `.basalt` file in `./models/`.
+For an existing installation in the repository, run `git pull` and then `bash start.sh`. Startup preserves valid keys and regenerates missing, empty or placeholder keys. If a new key is generated, use **Copy key** in the Control Panel to update your clients.
 
-If you already installed in `~/basalt`, run `bash start.sh install ~/basalt` to keep using that directory. The default installation does not move existing files.
+- Preview only: `bash install.sh --check`.
+- Custom folder: `bash install.sh "/mnt/ssd/Basalt"`. Run the installed scripts from that directory.
+- Bring your own model: run `SKIP_MODEL_DOWNLOAD=1 bash install.sh` and put the `.basalt` file in `./models/`.
+
+If you already installed in `~/basalt`, run `bash install.sh ~/basalt` to keep using that directory. The default installation does not move existing files.
+
+### 2. Start Basalt and the Control Panel
+
+```bash
+bash start.sh
+```
 
 ## Resume a download
 
@@ -106,7 +114,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Basalt
 ```
 
 ```bash
-bash start.sh install
+bash install.sh
 ```
 
 ## Local Control Panel

@@ -16,7 +16,7 @@ cuda_library_path
 # Cau hinh mac dinh toi uu cho RTX 5050 (8GB VRAM) tren Ubuntu 24.04
 case "${MY_API_KEY:-}" in
     ''|'CHANGE-ME-BEFORE-LAN-USE'|'{MY_API_KEY}'|'$MY_API_KEY'|'${MY_API_KEY}')
-        echo '[LOI] API key chua hop le. Chay unset MY_API_KEY API_KEY, sau do bash start.sh install.' >&2
+        echo '[LOI] API key chua hop le. Chay unset MY_API_KEY API_KEY, sau do bash install.sh.' >&2
         exit 1 ;;
 esac
 PORT="${PORT:-8080}"
@@ -26,7 +26,7 @@ PLE_IO="${PLE_IO:-ram}"
 MODEL_FILE=$(find "$BASALT_ROOT/models" -maxdepth 2 -type f -size +0c -name "*.basalt" -print -quit)
 if [ -z "$MODEL_FILE" ]; then
     echo "[LOI] Khong tim thay file .basalt nao trong $BASALT_ROOT/models!"
-    printf '  bash %q install\n' "$BASALT_ROOT/start.sh"
+    printf '  bash %q\n' "$BASALT_ROOT/install.sh"
     exit 1
 fi
 
