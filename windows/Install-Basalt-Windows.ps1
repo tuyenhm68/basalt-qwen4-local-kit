@@ -257,6 +257,15 @@ if ($ComputeCap -eq '8.6') {
     $ModelHash = '09bc931b1a7b8e2544fcc2b9d8c567f72e778fd4b4cbad0d7c21f7a74e3d07c0'
 }
 $ModelUrl = "https://huggingface.co/$ModelRepo/resolve/$Revision/$Pack"
+$RuntimeFiles = 'start.bat','kit\local_panel.py','kit\local_panel.html'
+if (!$ModelOnly -and !$CheckOnly) {
+    foreach ($name in $RuntimeFiles + 'windows\Find-Conda.ps1') {
+        $src = Join-Path $PSScriptRoot "..\$name"
+        if (!(Test-Path -LiteralPath $src -PathType Leaf)) {
+            throw "Thieu $name. Hay giai nen day du repo truoc khi cai."
+        }
+    }
+}
 if (!$ModelOnly) { Initialize-BasaltPrerequisites -Preview:$CheckOnly }
 if ($CheckOnly) { return }
 if ($ModelOnly) {
@@ -364,7 +373,10 @@ for %%D in ("%~dp0..") do set "BASALT_ROOT=%%~fD"
 set "BASALT_CONDA_ENV=$CondaEnvName"
 set "BASALT_PYTHON="
 for /f "delims=" %%P in ('powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Find-Conda.ps1" -EnvName "%BASALT_CONDA_ENV%"') do set "BASALT_PYTHON=%%P"
-if not defined BASALT_PYTHON exit /b 1
+if not defined BASALT_PYTHON (
+    echo [LOI] Khong tim thay Python. Kiem tra Conda hoac chay lai install.bat.
+    exit /b 1
+)
 if not exist "%BASALT_PYTHON%" exit /b 1
 
 set "MY_API_KEY=$ApiKey"
@@ -377,7 +389,7 @@ cd /d "%BASALT_ROOT%\bin"
 
 set "MODEL_FILE="
 for %%M in ("%BASALT_ROOT%\models\*.basalt") do (
-    if not defined MODEL_FILE if not "%%~zM"=="0" set "MODEL_FILE=%%~fM"
+    if exist "%%~fM" if not defined MODEL_FILE if not "%%~zM"=="0" set "MODEL_FILE=%%~fM"
 )
 
 if not defined MODEL_FILE (
@@ -407,10 +419,10 @@ exit /b %ERRORLEVEL%
 "@
 [System.IO.File]::WriteAllText($StartBatPath, ($BatContent -replace "`r?`n", "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
 
-foreach ($name in 'start.bat','kit\local_panel.py','kit\local_panel.html') {
+foreach ($name in $RuntimeFiles) {
     $src = Join-Path $PSScriptRoot "..\$name"
     $dst = Join-Path $InstallDir $name
-    if ((Test-Path -LiteralPath $src) -and [IO.Path]::GetFullPath($src) -ne [IO.Path]::GetFullPath($dst)) {
+    if ([IO.Path]::GetFullPath($src) -ne [IO.Path]::GetFullPath($dst)) {
         Copy-Item -LiteralPath $src -Destination $dst -Force
     }
 }

@@ -26,7 +26,7 @@ PLE_IO="${PLE_IO:-ram}"
 MODEL_FILE=$(find "$BASALT_ROOT/models" -maxdepth 2 -type f -size +0c -name "*.basalt" -print -quit)
 if [ -z "$MODEL_FILE" ]; then
     echo "[LOI] Khong tim thay file .basalt nao trong $BASALT_ROOT/models!"
-    printf '  bash %q\n' "$BASALT_ROOT/install.sh"
+    printf '  bash %q %q\n' "$script_dir/download_model.sh" "$BASALT_ROOT"
     exit 1
 fi
 

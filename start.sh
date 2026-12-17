@@ -15,7 +15,14 @@ fi
 config="$here/.basalt-config"
 for server in kit/start_qwen4.sh start_qwen4.sh ubuntu/start_qwen4.sh; do
     [[ -f "$here/$server" ]] || continue
-    source "$(dirname "$here/$server")/python-env.sh"
+    helper="$(dirname "$here/$server")/python-env.sh"
+    for file in "$helper" "$here/kit/ubuntu_config.py"; do
+        if [[ ! -f "$file" ]]; then
+            echo "[LOI] Thieu $file. Hay chay lai bash install.sh tu repo." >&2
+            exit 1
+        fi
+    done
+    source "$helper"
     runtime_python "$here" 12
     case "${MY_API_KEY:-}" in
         'CHANGE-ME-BEFORE-LAN-USE'|'{MY_API_KEY}'|'$MY_API_KEY'|'${MY_API_KEY}') unset MY_API_KEY ;;
@@ -34,12 +41,17 @@ for server in kit/start_qwen4.sh start_qwen4.sh ubuntu/start_qwen4.sh; do
         exit 1
     fi
     export MY_API_KEY PORT
+    if [[ $action != start && ! -f "$here/kit/local_panel.py" ]]; then
+        echo '[LOI] Thieu kit/local_panel.py. Hay chay lai bash install.sh tu repo.' >&2
+        exit 1
+    fi
     if [[ $action != start ]]; then
         exec "$PY_BIN" -I -B "$here/kit/local_panel.py" "$action"
     fi
     if [[ -f "$here/kit/local_panel.py" ]]; then
         exec "$PY_BIN" -I -B "$here/kit/local_panel.py" "$here/$server"
     fi
+    echo '[CANH BAO] Thieu kit/local_panel.py. Khoi dong Basalt khong co Control Panel.' >&2
     exec bash "$here/$server"
 done
 echo '[LOI] Thieu script khoi dong. Chay bash install.sh.' >&2

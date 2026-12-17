@@ -1,0 +1,145 @@
+"""Offline clean-install smoke test. Run on Windows and Ubuntu from a clean checkout."""
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import zipfile
+
+source = Path(__file__).resolve().parents[1]
+windows = os.name == "nt"
+
+
+def put(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf8")
+    path.chmod(0o755)
+
+
+def replace(path, old, new):
+    text = path.read_text(encoding="utf8")
+    assert old in text, old
+    put(path, text.replace(old, new))
+
+
+def run(args, expected):
+    result = subprocess.run(args, cwd=tmp, env=env, input="", capture_output=True,
+                            text=True, errors="replace", timeout=60)
+    if result.returncode or expected not in result.stdout:
+        # Don't print the panel session link.
+        raise AssertionError((result.returncode, result.stdout.split("Control Panel (")[0], result.stderr))
+    return result.stdout
+
+
+def windows_fixture():
+    package = tmp / "test.zip"
+    with zipfile.ZipFile(package, "w") as z:
+        prefix = "basalt-v0.7.3-windows-x64/"
+        for file in ("bin/basalt.exe", "serve/server.py", "requirements.txt"):
+            z.writestr(prefix + file, "fixture")
+        z.writestr(prefix + "bin/probe.cmd", '@echo off\r\nif not exist "%~2" exit /b 9\r\n'
+                   'if not exist "%~4" exit /b 10\r\necho ENGINE_OK\r\nexit /b 0\r\n')
+    env.update(TEST_SITE=str(tmp / "site"), TEST_ZIP=str(package), TEST_PYTHON=sys.executable)
+    for dll in ("cudart64_13", "cublas64_13", "cublasLt64_13"):
+        put(tmp / "site/nvidia" / (dll + ".dll"), "fixture")
+    put(tmp / "conda.cmd", '@echo off\nif "%1"=="env" echo {"envs":[]}\nexit /b 0\n')
+    env["TEST_CONDA"] = str(tmp / "conda.cmd")
+    helper = repo / "windows/Find-Conda.ps1"
+    assert helper.is_file()
+    put(helper, 'param([string]$EnvName)\nif ($EnvName) { $env:TEST_PYTHON } else { $env:TEST_CONDA }\n')
+    ps = repo / "windows/Install-Basalt-Windows.ps1"
+    replace(ps, "# 2. Kiem tra dieu kien phan cung", """
+function nvidia-smi.exe { 'RTX 5050, 8192, 12.0, 590.00' }
+function nvidia-smi { nvidia-smi.exe }
+function Get-CimInstance { [pscustomobject]@{ TotalVisibleMemorySize = 32MB } }
+function Initialize-BasaltPrerequisites([switch]$Preview) {}
+function Receive-SetupFile($url, $file) { Copy-Item -LiteralPath $env:TEST_ZIP -Destination $file }
+# 2. Kiem tra dieu kien phan cung""")
+    replace(ps, "7da2e73c36262bec8d7d320eea5ac13eb8257989ff031332bd4975535ab11fbb",
+            hashlib.sha256(package.read_bytes()).hexdigest())
+    replace(ps, "function Invoke-EnvPython {", """function Invoke-EnvPython {
+    if ($args[0] -eq '-m') { return }
+    if ($args[1] -like '*sysconfig*') { return $env:TEST_SITE }
+""")
+    replace(ps, r'bin\basalt.exe" serve', r'bin\probe.cmd" serve')
+
+
+def ubuntu_fixture():
+    package = tmp / "test.tar.gz"
+    files = tmp / "release"
+    put(files / "serve/server.py", "")
+    put(files / "requirements.txt", "")
+    put(files / "bin/basalt", """#!/bin/bash
+[[ $1 == --version ]] && exit 0
+[[ $1 == serve && -s $2 && -x $4 ]] || exit 9
+echo ENGINE_OK
+""")
+    with tarfile.open(package, "w:gz") as archive:
+        archive.add(files, arcname="release")
+    env.update(TEST_PYTHON=sys.executable, TEST_TAR=str(package), SKIP_MODEL_DOWNLOAD="1")
+    env["PATH"] = str(tmp / "stubs") + ":" + env["PATH"]
+    for name, cmd in {"nvidia-smi": "echo 'RTX 5050, 8192, 12.0, 590.00'",
+                      "getconf": "echo glibc 2.39", "apt-get": "exit 1", "sudo": "exit 1",
+                      "curl": 'cp "$TEST_TAR" "${!#}"'}.items():
+        put(tmp / "stubs" / name, "#!/bin/bash\n" + cmd + "\n")
+    put(tmp / "stubs/python3", """#!/bin/bash
+if [[ $1 == -m && $2 == venv ]]; then
+    mkdir -p "$3/bin"
+    cp "$0" "$3/bin/python3"
+    exit 0
+fi
+[[ $1 == -m && $2 == pip ]] && exit 0
+[[ $1 == -c && $2 == *sys.version_info* ]] && exit 0
+exec "$TEST_PYTHON" "$@"
+""")
+    replace(repo / "ubuntu/install_basalt_ubuntu.sh",
+            "800395a6520157e02096d9397548e8da0f492077e13b4c8fbc409659132852a3",
+            hashlib.sha256(package.read_bytes()).hexdigest())
+
+
+with tempfile.TemporaryDirectory(prefix="Basalt clean ") as folder:
+    tmp = Path(folder)
+    repo = tmp / "repo with spaces"
+    env = dict(os.environ)
+    for key in ("PORT", "API_KEY", "MY_API_KEY", "SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"):
+        env.pop(key, None)
+    for name, suffixes in (("windows", (".ps1", ".bat")), ("ubuntu", (".sh",)), ("kit", (".py", ".html"))):
+        (repo / name).mkdir(parents=True)
+        for file in (source / name).iterdir():
+            if file.suffix in suffixes:
+                shutil.copyfile(file, repo / name / file.name)
+    for name in ("install.bat", "start.bat", "install.sh", "start.sh"):
+        shutil.copyfile(source / name, repo / name)
+    replace(repo / "kit/local_panel.py", "port=8089", "port=0")
+    if windows:
+        windows_fixture()
+    else:
+        ubuntu_fixture()
+    page = repo / "kit/local_panel.html"
+    page.rename(tmp / "held.html")
+    check = (["cmd", "/d", "/c", "call", repo / "install.bat", "-SkipModelDownload"]
+             if windows else ["bash", repo / "install.sh"])
+    missing = subprocess.run(check, cwd=tmp, env=env, input="", capture_output=True, text=True,
+                             errors="replace", timeout=20)
+    assert missing.returncode and "local_panel.html" in missing.stderr and not (repo / "bin").exists()
+    (tmp / "held.html").rename(page)
+    print("PASS incomplete checkout rejected before installation")
+    for dest in (tmp / "custom install", repo):
+        if windows:
+            args = ["cmd", "/d", "/c", "call", repo / "install.bat", "-SkipModelDownload"]
+            if dest != repo:
+                args.extend(["-InstallDir", str(dest)])
+            run(args, "HOAN TAT CAI DAT")
+            launch = ["cmd", "/d", "/c", "call", dest / "start.bat"]
+        else:
+            run(["bash", repo / "install.sh"] + ([dest] if dest != repo else []), "Da cai Basalt")
+            launch = ["bash", dest / "start.sh"]
+        assert (dest / "serve/server.py").is_file()
+        assert (dest / "kit/local_panel.html").is_file()
+        put(dest / "models/dummy model.basalt", "test")
+        output = run(launch, "ENGINE_OK")
+        assert "Control Panel (rieng tu)" in output and str(dest) in output
+        print("PASS clean install and startup:", "default" if dest == repo else "custom")

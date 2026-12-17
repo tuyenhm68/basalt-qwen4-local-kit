@@ -6,6 +6,14 @@ fi
 set -euo pipefail
 
 SCRIPT_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+helpers=(download_model.sh python-env.sh start_qwen4.sh)
+panel_files=(local_panel.py local_panel.html ubuntu_config.py)
+for file in "${helpers[@]}" ../start.sh "${panel_files[@]/#/../kit/}"; do
+    if [[ ! -f "$SCRIPT_DIR/$file" ]]; then
+        echo "[LOI] Thieu $file. Hay giai nen day du repo truoc khi cai." >&2
+        exit 1
+    fi
+done
 source "$SCRIPT_DIR/python-env.sh"
 INSTALL_DIR=$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd -P)
 if [[ -n ${1:-} && $1 != --check ]]; then INSTALL_DIR=$1; fi
@@ -94,7 +102,9 @@ find_base() {
     system_python 12 'import ensurepip, venv'
 }
 packages=()
-command -v curl >/dev/null || packages+=(curl)
+for tool in curl tar gzip; do
+    command -v "$tool" >/dev/null || packages+=("$tool")
+done
 command -v flock >/dev/null || packages+=(util-linux)
 [[ -s /etc/ssl/certs/ca-certificates.crt ]] || packages+=(ca-certificates)
 [[ -f /usr/lib/x86_64-linux-gnu/libstdc++.so.6 ]] || packages+=(libstdc++6)
@@ -135,7 +145,7 @@ echo -e "\n[3/6] Cai dat thu vien Python & CUDA 13 Runtime Wheels..."
 "$PY_BIN" -m pip install 'nvidia-cuda-runtime>=13,<14' 'nvidia-cublas>=13,<14'
 
 echo "[4/6] Kiem tra Basalt Linux x64..."
-if [[ ! -f "$INSTALL_DIR/bin/basalt" || ! -f "$INSTALL_DIR/serve/server.py" ]]; then
+if [[ ! -f "$INSTALL_DIR/bin/basalt" || ! -f "$INSTALL_DIR/serve/server.py" || ! -f "$INSTALL_DIR/requirements.txt" ]]; then
     case "$(uname -m):$COMPUTE_CAP" in
         x86_64:8.6)
             repo=dunkman/Basalt-Ampere
@@ -161,6 +171,12 @@ if [[ ! -f "$INSTALL_DIR/bin/basalt" || ! -f "$INSTALL_DIR/serve/server.py" ]]; 
     if [[ -f "$root/basalt" ]]; then cp "$root/basalt" "$INSTALL_DIR/bin/"; fi
     printf '%s\n' "$COMPUTE_CAP" > "$INSTALL_DIR/.basalt-compute"
 fi
+for file in bin/basalt serve/server.py requirements.txt; do
+    if [[ ! -f "$INSTALL_DIR/$file" ]]; then
+        echo "[LOI] Thieu $file trong ban cai Basalt." >&2
+        exit 1
+    fi
+done
 chmod +x "$INSTALL_DIR/bin/basalt"
 "$PY_BIN" -m pip install -r "$INSTALL_DIR/requirements.txt"
 
@@ -174,10 +190,10 @@ cuda_library_path
 
 echo "[5/6] Cai script khoi dong..."
 mkdir -p "$INSTALL_DIR/kit"
-for file in download_model.sh python-env.sh start_qwen4.sh; do
+for file in "${helpers[@]}"; do
     install -m 755 "$SCRIPT_DIR/$file" "$INSTALL_DIR/kit/$file"
 done
-for file in local_panel.py local_panel.html ubuntu_config.py; do
+for file in "${panel_files[@]}"; do
     if [[ ! "$SCRIPT_DIR/../kit/$file" -ef "$INSTALL_DIR/kit/$file" ]]; then
         install -m 644 "$SCRIPT_DIR/../kit/$file" "$INSTALL_DIR/kit/$file"
     fi

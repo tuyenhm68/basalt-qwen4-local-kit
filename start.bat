@@ -23,6 +23,7 @@ if not defined PANEL_PY goto direct
 "%PANEL_PY%" -I -B kit\local_panel.py "%SERVER%"
 goto done
 :direct
+echo [CANH BAO] Kiem tra kit\local_panel.py va Conda. Chay Basalt khong co Control Panel. 1>&2
 call "%SERVER%"
 :done
 set "RESULT=%ERRORLEVEL%"
