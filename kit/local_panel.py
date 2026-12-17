@@ -188,7 +188,7 @@ def main(launcher):
     with panel:
         threading.Thread(target=panel.serve_forever, daemon=True).start()
         if len(panel.urls) > 1:
-            print(f"LAN API: {panel.urls[1]}  |  Basalt UI: {panel.urls[1].removesuffix('v1')}", flush=True)
+            print(f"LAN API: {panel.urls[1]}  |  Basalt UI: {panel.urls[1].rpartition('v1')[0]}", flush=True)
         print(f"Control Panel (rieng tu): http://{panel.host}/#{panel.token}", flush=True)
         try:
             return subprocess.call(cmd)

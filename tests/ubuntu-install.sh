@@ -33,7 +33,19 @@ case "$1" in
 esac
 EOF
 chmod +x "$root/.venv/bin/python3"
-printf '#!/bin/sh\nexit 0\n' > "$root/bin/basalt"
+cat > "$root/bin/basalt" <<'EOF'
+#!/usr/bin/env bash
+[[ $1 != --version ]] || exit 0
+while (( $# )); do
+    if [[ $1 == --api-key ]]; then
+        [[ $2 =~ ^[0-9a-f]{32}$ && $2 == "$MY_API_KEY" ]] || exit 1
+        echo 'PASS resolved key'
+        exit 0
+    fi
+    shift
+done
+exit 1
+EOF
 touch "$root/serve/server.py" "$root/requirements.txt"
 cd "$tmp"
 run_install() {
@@ -41,7 +53,7 @@ run_install() {
 }
 printf x > "$root/models/local.basalt"
 [[ $(bash "$root/start.sh" </dev/null) == *"$root/models/local.basalt"* ]]
-[[ $(bash "$root/start.sh" </dev/null) == *"Control Panel (rieng tu)"*"$root/models/local.basalt"* ]]
+[[ $(bash "$root/start.sh" </dev/null) == *"Control Panel (rieng tu)"*"$root/models/local.basalt"*"PASS resolved key"* ]]
 if bash "$root/start.sh" export 2>/dev/null; then exit 1; fi
 [[ ! -e "$HOME/basalt" && ! -e "$tmp/.basalt-config" ]]
 nvidia-smi() { echo 12.0; }
@@ -60,6 +72,10 @@ config="$root/.basalt-config"
     source "$config"
     [[ $MY_API_KEY =~ ^[0-9a-f]{32}$ && $PORT == 8080 && $MAX_CONTEXT == 32768 ]]
 )
+printf 'MY_API_KEY={MY_API_KEY}\nPORT=8080\nMAX_CONTEXT=32768\n' > "$config"
+if bash "$root/start.sh" >/dev/null 2>&1; then exit 1; fi
+run_install
+( source "$config"; [[ $MY_API_KEY =~ ^[0-9a-f]{32}$ ]] )
 cp "$config" "$tmp/original"
 run_install
 cmp "$config" "$tmp/original"

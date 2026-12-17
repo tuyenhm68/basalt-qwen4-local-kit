@@ -14,7 +14,11 @@ export PATH="${PY_BIN%/*}:$PATH"
 cuda_library_path
 
 # Cau hinh mac dinh toi uu cho RTX 5050 (8GB VRAM) tren Ubuntu 24.04
-MY_API_KEY="${MY_API_KEY:-CHANGE-ME-BEFORE-LAN-USE}"
+case "${MY_API_KEY:-}" in
+    ''|'CHANGE-ME-BEFORE-LAN-USE'|'{MY_API_KEY}'|'$MY_API_KEY'|'${MY_API_KEY}')
+        echo '[LOI] API key chua hop le. Chay unset MY_API_KEY API_KEY, sau do bash start.sh install.' >&2
+        exit 1 ;;
+esac
 PORT="${PORT:-8080}"
 MAX_CONTEXT="${MAX_CONTEXT:-32768}"
 PLE_IO="${PLE_IO:-ram}"

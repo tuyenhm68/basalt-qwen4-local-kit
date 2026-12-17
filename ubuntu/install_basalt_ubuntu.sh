@@ -207,11 +207,22 @@ path, port, context, ple = sys.argv[1:]
 path = pathlib.Path(path)
 lines = path.read_text().splitlines() if path.exists() else []
 key = os.environ['BASALT_INSTALL_KEY']
+placeholders = {'', 'CHANGE-ME-BEFORE-LAN-USE', '{MY_API_KEY}', '$MY_API_KEY', '${MY_API_KEY}'}
+
+def missing_key(line):
+    raw = line.partition('=')[2].strip()
+    if raw.startswith('${MY_API_KEY:-') and raw.endswith('}'):
+        raw = raw[len('${MY_API_KEY:-'):-1]
+    try:
+        fields = shlex.split(raw, comments=True)
+    except ValueError:
+        return False
+    return not fields or (len(fields) == 1 and fields[0].strip() in placeholders)
+
 def set_default(name, value, replace=False):
     for i, line in enumerate(lines):
         if re.match(r'^\s*(?:export\s+)?'+name+'=', line):
-            placeholder = name == 'MY_API_KEY' and ('CHANGE-ME-BEFORE-LAN-USE' in line or
-                line.partition('=')[2].strip() in ('', "''", '""'))
+            placeholder = name == 'MY_API_KEY' and missing_key(line)
             if not replace and not placeholder:
                 return
             break
@@ -219,7 +230,7 @@ def set_default(name, value, replace=False):
         i = len(lines)
         lines.append('')
     lines[i] = name+'=${'+name+':-'+shlex.quote(value)+'}'
-if key == 'CHANGE-ME-BEFORE-LAN-USE':
+if key.strip() in placeholders:
     key = ''
 set_default('MY_API_KEY', key or secrets.token_hex(16), bool(key))
 set_default('PORT', port or '8080', bool(port))
