@@ -164,6 +164,8 @@ Mỗi lệnh chỉ đặt `MAX_CONTEXT` cho lần chạy đó. Để dùng lại
 
 ## Cập nhật bộ script
 
+**Cập nhật engine trên Windows.** Trong thư mục cài đặt, chạy `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-Basalt-Windows.ps1 -CheckOnly`. Để cập nhật, dừng Basalt và chạy lại lệnh trên sau khi bỏ `-CheckOnly`. Nếu script cũ báo thiếu `..\basalt_update.py`, hãy chạy `git pull` rồi chạy lại `install.bat` cho đúng thư mục cài đặt cũ. Bộ cài sao lưu script cũ trước khi thay thế. Trong repo đã clone, bạn cũng có thể chạy trực tiếp `.\windows\Update-Basalt-Windows.ps1`.
+
 Dừng server rồi chạy `git pull` trong thư mục đã clone để cập nhật bộ script. Nếu cần tạo lại các script khởi động trong thư mục cài đặt, hãy sao lưu tùy chỉnh và chạy lại bộ cài với đường dẫn và cổng cũ.
 
 Trên Ubuntu, chạy `bash ubuntu/update_basalt_ubuntu.sh --check-only` từ thư mục repo để kiểm tra phiên bản engine. Dừng Basalt rồi chạy `bash ubuntu/update_basalt_ubuntu.sh` để cập nhật. Nếu cài ở thư mục khác, thêm đường dẫn cài đặt ngay sau tên script. Trình cập nhật tự chọn Basalt-Ada cho RTX 40.

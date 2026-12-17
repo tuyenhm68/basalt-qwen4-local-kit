@@ -164,6 +164,8 @@ Each command sets `MAX_CONTEXT` for one launch. Stop with **Ctrl+C** and run `ba
 
 ## Updating the kit
 
+**Windows engine updates.** From the installation folder, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-Basalt-Windows.ps1 -CheckOnly`. To install an update, stop Basalt and repeat the command without `-CheckOnly`. If an older launcher reports a missing `..\basalt_update.py`, pull the latest kit and rerun `install.bat` for the same installation folder. The installer backs up the old launcher before replacing it. In a cloned repo, you can also use `.\windows\Update-Basalt-Windows.ps1` directly.
+
 Stop the server and run `git pull` in the cloned repository. This updates the kit scripts. To refresh the generated launchers, back up custom settings and rerun the installer with the original destination and port.
 
 On Ubuntu, run `bash ubuntu/update_basalt_ubuntu.sh --check-only` from the repo to check the engine version. Stop Basalt and run `bash ubuntu/update_basalt_ubuntu.sh` to update. For a custom install, put the installation path immediately after the script name. The updater selects Basalt-Ada for RTX 40.

@@ -18,6 +18,10 @@ $InstallDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromP
 if ($CheckOnly -and $Rollback) { throw 'Choose -CheckOnly or -Rollback.' }
 $Core = Join-Path $PSScriptRoot 'kit\basalt_update.py'
 if (!(Test-Path -LiteralPath $Core)) { $Core = Join-Path $PSScriptRoot '..\kit\basalt_update.py' }
+if (!(Test-Path -LiteralPath $Core -PathType Leaf)) {
+    throw 'Thieu kit\basalt_update.py. Hay chay lai install.bat tu repo day du.'
+}
+$Core = [IO.Path]::GetFullPath($Core)
 if (!$PythonPath) {
     $Launcher = Join-Path $InstallDir 'kit\Start-Qwen4.bat'
     if (!(Test-Path -LiteralPath $Launcher)) { $Launcher = Join-Path $InstallDir 'Start-Qwen4.bat' }

@@ -38,6 +38,7 @@ models/.download.lock
 /ask.bat
 /Find-Conda.ps1
 /Update-Basalt-Windows.ps1
+/Update-Basalt-Windows.ps1.*.bak
 /Install-StrataLauncher.ps1
 /Start-Strata.ps1
 /models/

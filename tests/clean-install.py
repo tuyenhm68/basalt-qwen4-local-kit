@@ -35,6 +35,13 @@ def run(args, expected):
 
 
 def windows_fixture():
+    put(repo / "kit/basalt_update.py", """import sys
+from pathlib import Path
+assert sys.argv[1] == '--install-dir'
+assert Path(sys.argv[2]).resolve() == Path(__file__).resolve().parents[1]
+assert sys.argv[3:] == ['--check-only']
+print('UPDATE_OK')
+""")
     package = tmp / "test.zip"
     with zipfile.ZipFile(package, "w") as z:
         prefix = "basalt-v0.7.3-windows-x64/"
@@ -153,9 +160,21 @@ with tempfile.TemporaryDirectory(prefix="Basalt clean ") as folder:
     for dest in (tmp / "custom install", repo):
         if windows:
             args = ["cmd", "/d", "/c", "call", repo / "install.bat", "-SkipModelDownload"]
+            updater = dest / "Update-Basalt-Windows.ps1"
             if dest != repo:
                 args.extend(["-InstallDir", str(dest)])
+            else:
+                put(updater, "throw 'legacy updater'")
             run(args, "HOAN TAT CAI DAT")
+            backups = list(dest.glob("Update-Basalt-Windows.ps1.*.bak"))
+            if dest == repo:
+                assert len(backups) == 1 and backups[0].read_text() == "throw 'legacy updater'"
+            else:
+                assert not backups
+            for script in (updater, dest / "windows/Update-Basalt-Windows.ps1"):
+                run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                     "-File", script, "-CheckOnly"], "UPDATE_OK")
+            print("PASS updater path and -CheckOnly:", "legacy" if dest == repo else "fresh")
             launch = ["cmd", "/d", "/c", "call", dest / "start.bat"]
         else:
             ada = dest != repo

@@ -257,9 +257,10 @@ if ($ComputeCap -eq '8.6') {
     $ModelHash = '09bc931b1a7b8e2544fcc2b9d8c567f72e778fd4b4cbad0d7c21f7a74e3d07c0'
 }
 $ModelUrl = "https://huggingface.co/$ModelRepo/resolve/$Revision/$Pack"
-$RuntimeFiles = 'start.bat','kit\local_panel.py','kit\local_panel.html'
+$RuntimeFiles = 'start.bat','kit\local_panel.py','kit\local_panel.html',
+    'kit\basalt_update.py','windows\Find-Conda.ps1','windows\Update-Basalt-Windows.ps1'
 if (!$ModelOnly -and !$CheckOnly) {
-    foreach ($name in $RuntimeFiles + 'windows\Find-Conda.ps1') {
+    foreach ($name in $RuntimeFiles) {
         $src = Join-Path $PSScriptRoot "..\$name"
         if (!(Test-Path -LiteralPath $src -PathType Leaf)) {
             throw "Thieu $name. Hay giai nen day du repo truoc khi cai."
@@ -423,8 +424,22 @@ foreach ($name in $RuntimeFiles) {
     $src = Join-Path $PSScriptRoot "..\$name"
     $dst = Join-Path $InstallDir $name
     if ([IO.Path]::GetFullPath($src) -ne [IO.Path]::GetFullPath($dst)) {
+        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dst)) | Out-Null
         Copy-Item -LiteralPath $src -Destination $dst -Force
     }
+}
+
+# Replace stale root launchers left by older installations. Keep the implementation in windows/.
+$UpdateLauncher = Join-Path $InstallDir 'Update-Basalt-Windows.ps1'
+$Forwarder = '& (Join-Path $PSScriptRoot ''windows\Update-Basalt-Windows.ps1'') @args'
+if (!(Test-Path -LiteralPath $UpdateLauncher -PathType Leaf) -or
+    [IO.File]::ReadAllText($UpdateLauncher).Trim() -ne $Forwarder) {
+    if (Test-Path -LiteralPath $UpdateLauncher -PathType Leaf) {
+        $backup = "$UpdateLauncher.$(Get-Date -Format yyyyMMddHHmmssfff).bak"
+        [IO.File]::Copy($UpdateLauncher, $backup, $false)
+        Write-Host "Da sao luu script cap nhat cu: $backup"
+    }
+    [IO.File]::WriteAllText($UpdateLauncher, $Forwarder + [Environment]::NewLine, [Text.Encoding]::ASCII)
 }
 
 Write-Host "[6/6] Kiem tra model Qwen4..."
