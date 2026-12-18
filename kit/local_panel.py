@@ -256,6 +256,14 @@ def main(launcher):
             print("Thieu API key. Hay chay bash start.sh truoc.")
             return 1
         return shortcut(launcher, port, key)
+    root = Path(__file__).resolve().parents[1]
+    if (root / ".basalt-performance.json").is_file() and key not in ("", "CHANGE-ME-BEFORE-LAN-USE"):
+        import runpy
+        benchmark = runpy.run_path(str(root / "kit/benchmark.py"))
+        tuned = benchmark["tuned_command"](launcher, key, port)
+        if tuned:
+            os.chdir(root)
+            cmd = tuned
     if not key or key == "CHANGE-ME-BEFORE-LAN-USE" or port == 8089:
         print("Bo qua Control Panel. Kiem tra API key va cong Basalt.", flush=True)
         return run_server(cmd, port, key)

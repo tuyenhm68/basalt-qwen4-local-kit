@@ -189,7 +189,15 @@ Stop Basalt first, close other GPU workloads and run **one** command from the in
 
 The benchmark uses the saved context or `MAX_CONTEXT`. For example, run `MAX_CONTEXT=128K bash start.sh benchmark` on Ubuntu. On Windows, set the environment variable as shown above before running the command. If several packs are present, check the printed filename. The benchmark takes the first in alphabetical order.
 
-It compares **k8v4 and int8** with **auto, mtp, dflash2 and dmtp**. Auto leaves the choice to the engine and may duplicate another profile. Each temporary server listens on loopback with a random port and key. It runs one request at a time with the same PLE setting, one warm-up and three measured prompts (explanation, code, JSON). Each measured reply is limited to 192 tokens. Failed profiles are marked as skipped. Press Ctrl+C to stop. The benchmark never changes your launcher or applies the winning profile.
+It compares **k8v4 and int8** with **auto, mtp, dflash2 and dmtp**. Auto leaves the choice to the engine and may duplicate another profile. Each temporary server listens on loopback with a random port and key. It runs one request at a time with the same PLE setting, one warm-up and three measured prompts (explanation, code, JSON). Each measured reply is limited to 192 tokens.
+
+The console shows the current step, elapsed time, progress and estimated time remaining. A warm-up HTTP 503 gets one retry. Failed profiles are skipped. If the temporary server cannot be stopped, the benchmark saves a partial report and stops before loading another model. Press Ctrl+C to cancel.
+
+**After the benchmark**, answer `Save this KV and drafter for future starts? [y/N]`:
+
+- **Y** saves only the winning KV and drafter in `.basalt-performance.json`. **N** or Enter keeps the previous settings.
+- Start normally with `start.bat` or `bash start.sh`. The server does not start automatically. Check for `Saved benchmark settings` in the console. Context overrides still work. Rerun the benchmark if you change GPU, model or engine. The kit ignores mismatched profiles.
+- Run `start.bat reset` or `bash start.sh reset` to remove the saved choice. Your API key, model, context and reports are preserved.
 
 | Column | Meaning |
 |---|---|

@@ -16,7 +16,7 @@ import benchmark as b
 
 SERVER = """
 from http.server import BaseHTTPRequestHandler, HTTPServer
-import json, sys
+import json, sys, subprocess
 args = sys.argv
 def flag(name):
     return args[args.index('--'+name)+1]
@@ -27,6 +27,9 @@ assert flag('ple-io') == 'direct'
 if 'dmtp' in args:
     print('unsupported drafter')
     sys.exit(1)
+child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
+with open('children.txt', 'a') as log:
+    print(child.pid, file=log)
 
 class Handler(BaseHTTPRequestHandler):
     def send_json(self, data):
@@ -50,6 +53,40 @@ HTTPServer(('127.0.0.1', int(flag('port'))), Handler).serve_forever()
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_choice_and_reuse(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(b, "ROOT", Path(d)), \
+                patch.object(b, "PROFILE", Path(d)/"profile.json"), \
+                patch.object(b, "gpu_info", return_value=["test gpu", "123"]), \
+                patch.dict(os.environ, dict(MAX_CONTEXT="131072", PLE_IO="direct")):
+            model = b.ROOT/"models/pack.basalt"
+            exe = b.ROOT/"bin"/("basalt.exe" if b.WINDOWS else "basalt")
+            model.parent.mkdir()
+            exe.parent.mkdir()
+            exe.touch()
+            model.write_bytes(b"abc")
+            launcher = b.ROOT/"launcher"
+            launcher.write_text('set "PLE_IO=direct"\n--host 0.0.0.0 --kv k8v4')
+            identity = b.identity(model, exe, "test gpu")
+            winner = dict(kv="int8", drafter="mtp")
+            with patch("builtins.input", return_value="Y"):
+                b.offer_save(winner, identity)
+            cmd = b.tuned_command(launcher, "test-only", 8888)
+            for flag, value in [("--kv","int8"),("--drafter","mtp"),("--port","8888"),
+                                ("--max-context","131072"),("--ple-io","direct")]:
+                self.assertEqual(cmd[cmd.index(flag)+1], value)
+            before = b.PROFILE.read_bytes()
+            for answer in ("n", ""):
+                with patch("builtins.input", return_value=answer):
+                    b.offer_save(dict(kv="k8v4",drafter="auto"), identity)
+                self.assertEqual(b.PROFILE.read_bytes(),before)
+            with patch("builtins.input", side_effect=EOFError):
+                b.offer_save(winner, identity)
+            self.assertEqual(b.PROFILE.read_bytes(),before)
+            model.write_bytes(b"other")
+            self.assertIsNone(b.tuned_command(launcher, "test-only", 8888))
+            b.PROFILE.write_text("not json")
+            self.assertIsNone(b.tuned_command(launcher, "test-only", 8888))
+
     def test_missing_timings(self):
         sample = b.metrics(dict(choices=[{}], usage=dict(completion_tokens=12)), 2)
         self.assertEqual(sample['end_to_end'], 6)
@@ -93,7 +130,7 @@ class BenchmarkTests(unittest.TestCase):
             if not b.WINDOWS:
                 cmd = ["bash","start.sh","benchmark"]
             original = launcher.read_bytes()
-            proc = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True, timeout=90)
+            proc = subprocess.run(cmd, cwd=root, env=env, input="Y\n", capture_output=True, text=True, timeout=110)
             self.assertEqual(proc.returncode,0,proc.stdout+proc.stderr)
             self.assertEqual(original,launcher.read_bytes())
             report = json.loads(next((root/'benchmarks').glob('*.json')).read_text())
@@ -106,3 +143,32 @@ class BenchmarkTests(unittest.TestCase):
                     self.assertEqual(row['acc'],70)
                     self.assertEqual(row['tg'],123 if row['drafter']=='dflash2' else 50)
             self.assertIn('Best measured median TG: k8v4 / dflash2',proc.stdout)
+            for label in ("[1/8]", "Testing JSON output", "Progress: 100.0%", "ETA:", "Saved."):
+                self.assertIn(label, proc.stdout)
+            profile = root/'.basalt-performance.json'
+            self.assertEqual(json.loads(profile.read_text())["drafter"], "dflash2")
+            # Observe the exact server arguments after starting through the normal launcher.
+            panel = (repo/"kit/local_panel.py").read_text(encoding="utf8")
+            panel = panel.replace("def run_server(cmd, port, key):",
+                                  "def run_server(cmd, port, key):\n    print('PROBE', cmd); return 0")
+            (root/"kit/local_panel.py").write_text(panel, encoding="utf8")
+            if b.WINDOWS:
+                shutil.copy(repo/"windows/Upgrade-Launcher.ps1", root/"kit")
+                launcher.write_text('if not defined MAX_CONTEXT set "MAX_CONTEXT=32768"\n'
+                                    'set "MY_API_KEY=fixture"\nset "PORT=8089"\nset "PLE_IO=direct"\n'
+                                    '--host 0.0.0.0 --kv k8v4')
+            else:
+                launcher.write_text("MY_API_KEY=fixture\nPORT=8089\nPLE_IO=direct\nMAX_CONTEXT=32768\n")
+                (root/"kit/start_qwen4.sh").write_text("--host 0.0.0.0 --kv k8v4")
+            start = subprocess.run(cmd[:-1]+["128K"], cwd=root, env=env, capture_output=True,
+                                   text=True, timeout=20, check=True)
+            self.assertIn("'--drafter', 'dflash2'", start.stdout)
+            self.assertIn("'--max-context', '131072'", start.stdout)
+            self.assertIn("'--kv', 'k8v4'", start.stdout)
+            import psutil
+            for pid in (root/"children.txt").read_text().splitlines():
+                if psutil.pid_exists(int(pid)):
+                    self.assertEqual(psutil.Process(int(pid)).status(), psutil.STATUS_ZOMBIE)
+            subprocess.run(cmd[:-1]+["reset"], cwd=root, env=env, check=True, timeout=20)
+            self.assertFalse(profile.exists())
+            self.assertTrue(next((root/'benchmarks').glob('*.json')).exists())

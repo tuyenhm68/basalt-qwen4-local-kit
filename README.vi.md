@@ -189,7 +189,15 @@ Dừng Basalt, đóng các ứng dụng đang dùng nhiều GPU rồi chạy **m
 
 Benchmark dùng context đã lưu hoặc biến `MAX_CONTEXT`. Ví dụ trên Ubuntu, chạy `MAX_CONTEXT=128K bash start.sh benchmark`. Trên Windows, đặt biến môi trường theo hướng dẫn phía trên rồi chạy lệnh đo. Nếu có nhiều model, hãy kiểm tra tên file trên màn hình. Benchmark chọn file đầu tiên theo thứ tự tên.
 
-Chương trình lần lượt thử **k8v4 và int8** với **auto, mtp, dflash2 và dmtp**. Ở chế độ auto, engine tự chọn nên có thể trùng với một cấu hình khác. Mỗi server tạm chỉ lắng nghe trên máy cục bộ với cổng và khóa ngẫu nhiên. Các cấu hình dùng cùng chế độ PLE, chạy từng yêu cầu một, gồm một lượt làm nóng và ba lượt đo (giải thích, viết code, xuất JSON). Mỗi câu trả lời khi đo có giới hạn 192 token. Nếu một cấu hình lỗi, chương trình ghi nhận rồi thử tiếp. Nhấn Ctrl+C để dừng. Benchmark giữ nguyên launcher và không tự áp dụng cấu hình nhanh nhất.
+Chương trình lần lượt thử **k8v4 và int8** với **auto, mtp, dflash2 và dmtp**. Ở chế độ auto, engine tự chọn nên có thể trùng với một cấu hình khác. Mỗi server tạm chỉ lắng nghe trên máy cục bộ với cổng và khóa ngẫu nhiên. Các cấu hình dùng cùng chế độ PLE, chạy từng yêu cầu một, gồm một lượt làm nóng và ba lượt đo (giải thích, viết code, xuất JSON). Mỗi câu trả lời khi đo có giới hạn 192 token.
+
+Console hiển thị bước đang chạy, thời gian đã qua, phần trăm hoàn thành và thời gian còn lại ước tính. Nếu lượt làm nóng gặp HTTP 503, chương trình thử lại một lần. Cấu hình lỗi sẽ bị bỏ qua. Nếu chưa dừng được server tạm, benchmark lưu báo cáo một phần rồi dừng để tránh nạp thêm model. Nhấn Ctrl+C để hủy.
+
+**Sau khi đo xong**, bạn sẽ thấy câu hỏi `Save this KV and drafter for future starts? [y/N]`.
+
+- Chọn **Y** để lưu lựa chọn KV và drafter nhanh nhất vào `.basalt-performance.json`. Chọn **N** hoặc nhấn Enter để giữ nguyên cấu hình trước đó.
+- Khởi động như cũ bằng `start.bat` hoặc `bash start.sh`. Server không tự khởi động sau khi đo. Kiểm tra dòng `Saved benchmark settings` trong console. Bạn vẫn có thể chọn context lúc chạy. Nếu đổi GPU, model hoặc engine, hãy đo lại vì bộ kit sẽ bỏ qua cấu hình không còn khớp.
+- Chạy `start.bat reset` hoặc `bash start.sh reset` để xóa lựa chọn đã lưu. API key, model, context và các báo cáo được giữ nguyên.
 
 | Cột | Ý nghĩa |
 |---|---|

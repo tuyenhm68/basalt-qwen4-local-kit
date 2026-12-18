@@ -8,6 +8,10 @@ if /i "%~1"=="-h" goto help
 if "%~1"=="/?" goto help
 set "BENCHMARK="
 if /i "%~1"=="benchmark" set "BENCHMARK=1"
+if /i "%~1"=="reset" (
+    set "BENCHMARK=reset"
+    goto server
+)
 if defined BENCHMARK goto validate
 if not "%~1"=="" if /i not "%~1"=="start" set "MAX_CONTEXT=%~1"
 :validate
@@ -51,6 +55,10 @@ if not defined PANEL_PY (
     exit /b 1
 )
 set "BASALT_PLE_CACHED=1"
+if "%BENCHMARK%"=="reset" (
+    "%PANEL_PY%" -I -B kit\benchmark.py --reset
+    goto done
+)
 "%PANEL_PY%" -I -B kit\benchmark.py "%SERVER%"
 goto done
 :direct
@@ -75,6 +83,7 @@ echo Usage: start.bat [context]
 echo Enter a whole number from 8192 to 1048576 tokens, or use 8K to 1M.
 echo Examples:
 echo   start.bat benchmark    Compare KV and drafter settings locally
+echo   start.bat reset        Clear saved benchmark settings
 echo   start.bat              Use the configured context
 echo   start.bat 512K         Use 524288 tokens
 echo   start.bat 524288       Same as 512K

@@ -9,6 +9,7 @@ Usage: bash start.sh [context]
 Enter a whole number from 8192 to 1048576 tokens, or use 8K to 1M.
 Examples:
   bash start.sh benchmark    Compare KV and drafter settings locally
+  bash start.sh reset        Clear saved benchmark settings
   bash start.sh              Use the configured context
   bash start.sh 512K         Use 524288 tokens
   bash start.sh 524288       Same as 512K
@@ -24,7 +25,7 @@ usage() {
 action="${1:-start}"
 case "$action" in
     -h|--help) help_text; exit 0 ;;
-    start|key|url|model|benchmark) ;;
+    start|key|url|model|benchmark|reset) ;;
     *) MAX_CONTEXT=$action; action=start ;;
 esac
 tokens=''
@@ -53,6 +54,7 @@ for server in kit/start_qwen4.sh start_qwen4.sh ubuntu/start_qwen4.sh; do
     done
     source "$helper"
     runtime_python "$here" 12
+    if [[ $action == reset ]]; then exec "$PY_BIN" -I -B "$here/kit/benchmark.py" --reset; fi
     case "${MY_API_KEY:-}" in
         'CHANGE-ME-BEFORE-LAN-USE'|'{MY_API_KEY}'|'$MY_API_KEY'|'${MY_API_KEY}') unset MY_API_KEY ;;
     esac
@@ -85,6 +87,11 @@ for server in kit/start_qwen4.sh start_qwen4.sh ubuntu/start_qwen4.sh; do
         exec "$PY_BIN" -I -B "$here/kit/local_panel.py" "$action"
     fi
     if [[ -f "$here/kit/local_panel.py" ]]; then
+        if [[ -f "$here/.basalt-performance.json" ]]; then
+            cuda_library_path
+            export MAX_CONTEXT PLE_IO
+            export PATH="${PY_BIN%/*}:$PATH"
+        fi
         exec "$PY_BIN" -I -B "$here/kit/local_panel.py" "$here/$server"
     fi
     echo '[CANH BAO] Thieu kit/local_panel.py. Khoi dong Basalt khong co Control Panel.' >&2

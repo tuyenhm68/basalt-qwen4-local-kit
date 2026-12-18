@@ -25,6 +25,7 @@ key.txt
 models/.download.lock
 .basalt-updates/
 /benchmarks/
+/.basalt-performance.json
 .basalt-release.json
 .basalt-compute
 
