@@ -341,8 +341,29 @@ def model_files():
         if p.is_file() and p.stat().st_size)
 
 
+def generation_flags(ctx):
+    """Probe the installed server, including forks with table-driven CLI flags."""
+    budget = min(ctx // 8, 8192)
+    try:
+        help_text = subprocess.check_output(
+            [sys.executable, "-B", "serve/server.py", "--help"], cwd=ROOT,
+            stderr=subprocess.STDOUT, timeout=20, text=True, errors="replace")
+    except (OSError, subprocess.SubprocessError):
+        help_text = ""
+    supported = set(re.findall(r"--[a-z][a-z0-9-]*", help_text))
+    flags = []
+    if "--reasoning-budget-tokens" in supported:
+        flags.extend(["--reasoning-budget-tokens", str(budget)])
+    if "--fit-max-tokens" in supported:
+        flags.append("--fit-max-tokens")
+    reasoning = f"{budget} tokens (auto)" if "--reasoning-budget-tokens" in flags else "unavailable"
+    fit = "enabled" if "--fit-max-tokens" in flags else "unavailable"
+    print(f"Reasoning Budget : {reasoning}\nFit Max Tokens   : {fit}", file=sys.stderr, flush=True)
+    return flags
+
+
 def tuned_command(launcher, key, port):
-    """Only substitute the stock server command when the measured pack still matches."""
+    """Apply token limits also to older stock launchers without a tuning profile."""
     exe = ROOT / "bin" / ("basalt.exe" if WINDOWS else "basalt")
     models = model_files()
     if not models or not key or not exe.is_file():
@@ -351,24 +372,28 @@ def tuned_command(launcher, key, port):
     if "--host 0.0.0.0" not in text or "--kv k8v4" not in text:
         print("Custom launcher detected. Keeping its settings.", flush=True)
         return None
+    data = None
     gpu = gpu_info()[0]
     if gpu == "unknown":
         print("GPU unavailable for tuning. Keeping launcher defaults.", flush=True)
+    else:
+        try:
+            data = select_profile(identity(models[0], exe, gpu), launcher)
+        except (OSError, ValueError, ImportError, subprocess.SubprocessError) as exc:
+            print(f"Auto benchmark unavailable ({type(exc).__name__}). Using launcher defaults.", flush=True)
+    if not data and "--limits" in text:
         return None
-    try:
-        data = select_profile(identity(models[0], exe, gpu), launcher)
-    except (OSError, ValueError, ImportError, subprocess.SubprocessError) as exc:
-        print(f"Auto benchmark unavailable ({type(exc).__name__}). Using launcher defaults.", flush=True)
-        return None
-    if not data:
-        return None
-    flags = profile_flags(data)
     ctx, ple, _ = settings(launcher if WINDOWS else None)
+    limits = generation_flags(ctx)
+    if not data and not limits:
+        return None
+    flags = profile_flags(data) if data else ["--kv", "k8v4"]
+    print(f"Max Context      : {ctx} tokens", flush=True)
     if WINDOWS:
         os.environ["BASALT_PLE_CACHED"] = "1"
     return [str(exe), "serve", str(models[0]), "--python", sys.executable,
             "--host", "0.0.0.0", "--port", str(port), "--api-key", key,
-            "--max-context", str(ctx), "--ple-io", ple, *flags,
+            "--max-context", str(ctx), "--ple-io", ple, *flags, *limits,
             *(["--vision", "dynamic"] if "--vision dynamic" in text else [])]
 
 
@@ -431,7 +456,9 @@ def benchmark(launcher=None):
 
 if __name__ == "__main__":
     try:
-        if sys.argv[1:] == ["--reset"]:
+        if sys.argv[1:2] == ["--limits"]:
+            print(" ".join(generation_flags(int(sys.argv[2]))))
+        elif sys.argv[1:] == ["--reset"]:
             PROFILE.with_suffix(".disabled").touch()
             PROFILE.unlink(missing_ok=True)
             print("Using launcher defaults until the next successful manual benchmark.")

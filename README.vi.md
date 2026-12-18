@@ -120,6 +120,16 @@ Các mức trên là số token khởi điểm cho một GPU. Máy dưới 8 GB 
 
 Đặt context window của ứng dụng khách theo giá trị `ctx=` trong log server. Giới hạn này bao gồm câu hỏi, lịch sử, dữ liệu công cụ và câu trả lời. Nếu riêng đầu vào đã vượt giới hạn, hãy tóm tắt hội thoại hoặc mở phiên mới.
 
+### Tự động giới hạn token suy luận và đầu ra
+
+Trên Windows và Ubuntu, bộ kit kiểm tra `--help` của server đã cài và tự bật từng tùy chọn được hỗ trợ khi khởi động, kể cả khi dùng Auto Tune hoặc sau lệnh `reset`. Bạn không cần nhập thêm tham số. Console hiển thị **Reasoning Budget** và **Fit Max Tokens**. Tùy chọn hiện `unavailable` sẽ được bỏ qua.
+
+Giá trị mặc định của `--reasoning-budget-tokens` là `min(context // 8, 8192)`, tính theo context thực tế của lần chạy. Ví dụ, 8K, 16K và 32K tương ứng với 1.024, 2.048 và 4.096 token suy luận. Từ 64K trở lên (kể cả 200K và 512K), ngân sách là 8.192 token.
+
+Đặt `max_tokens` của ứng dụng khách cao hơn ngân sách suy luận để dành chỗ cho câu trả lời. Ví dụ, với ngân sách 8.192 token, có thể thử giới hạn đầu ra 16.384 token nếu context còn đủ chỗ. Nếu ứng dụng gửi `reasoning_budget_tokens` trong yêu cầu, server ưu tiên giá trị đó.
+
+`--fit-max-tokens` giảm giới hạn đầu ra khi phần context còn lại ít hơn mức yêu cầu. Tùy chọn này không tóm tắt lịch sử hội thoại. Nếu riêng đầu vào đã chiếm hết context, hãy dùng chức năng compact của ứng dụng khách hoặc mở hội thoại mới.
+
 ### Chọn context khi khởi động trên Windows và Ubuntu
 
 Tham số dòng lệnh được ưu tiên trước `MAX_CONTEXT`, sau đó mới đến cấu hình đã lưu. Nhập số token nguyên từ 8192 đến 1048576 hoặc dùng hậu tố K và M (1K = 1024, 1M = 1048576). Ví dụ, `512K` tương đương `524288`. Các lệnh dưới đây giữ nguyên cấu hình đã lưu.

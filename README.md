@@ -120,6 +120,16 @@ These token counts are starting points for a single GPU. Systems with less than 
 
 Set the client’s context window to the running server’s `ctx=` value. The prompt, history, tools and reply share this limit. If the prompt alone exceeds it, compact the conversation or start a new one.
 
+### Automatic reasoning budget and output limits
+
+On Windows and Ubuntu, the kit checks the installed server's `--help` and enables each supported option at startup, including with Auto Tune or after `reset`. No extra arguments are needed. The console shows **Reasoning Budget** and **Fit Max Tokens**. An unavailable option is omitted.
+
+The default `--reasoning-budget-tokens` is `min(context // 8, 8192)`, using the actual context for this launch. For example, 8K, 16K and 32K give 1,024, 2,048 and 4,096 reasoning tokens. At 64K and above (including 200K and 512K), the budget is 8,192.
+
+Keep the client's `max_tokens` above the reasoning budget to leave room for the answer. For example, try 16,384 output tokens with an 8,192 reasoning budget if the remaining context permits. A request's explicit `reasoning_budget_tokens` overrides the server default.
+
+`--fit-max-tokens` reduces the requested output limit when the prompt leaves less room. It cannot summarize history or fit a prompt that already fills the context window. Compact the conversation in the client or start a new one in that case.
+
 ### Choose a context window at startup on Windows and Ubuntu
 
 The command-line argument takes priority over `MAX_CONTEXT`, followed by the saved setting. Enter a whole token count from 8192 to 1048576 or use K and M suffixes (1K = 1024, 1M = 1048576). For example, `512K` means `524288`. These commands leave the saved configuration unchanged.

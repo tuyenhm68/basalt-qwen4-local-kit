@@ -45,10 +45,11 @@ print('UPDATE_OK')
     package = tmp / "test.zip"
     with zipfile.ZipFile(package, "w") as z:
         prefix = "basalt-v0.7.3-windows-x64/"
-        for file in ("bin/basalt.exe", "serve/server.py", "requirements.txt"):
+        for file in ("bin/basalt.exe", "requirements.txt"):
             z.writestr(prefix + file, "fixture")
+        z.writestr(prefix + "serve/server.py", "print('--fit-max-tokens --reasoning-budget-tokens N')")
         z.writestr(prefix + "bin/probe.cmd", '@echo off\r\nif not exist "%~2" exit /b 9\r\n'
-                   'if not exist "%~4" exit /b 10\r\necho ENGINE_OK\r\nexit /b 0\r\n')
+                   'if not exist "%~4" exit /b 10\r\necho ENGINE_OK %TOKEN_LIMITS%\r\nexit /b 0\r\n')
     env.update(TEST_SITE=str(tmp / "site"), TEST_ZIP=str(package), TEST_PYTHON=sys.executable)
     for dll in ("cudart64_13", "cublas64_13", "cublasLt64_13"):
         put(tmp / "site/nvidia" / (dll + ".dll"), "fixture")
@@ -77,12 +78,12 @@ function Receive-SetupFile($url, $file) { Copy-Item -LiteralPath $env:TEST_ZIP -
 def ubuntu_fixture():
     package = tmp / "test.tar.gz"
     files = tmp / "release"
-    put(files / "serve/server.py", "")
+    put(files / "serve/server.py", "print('--fit-max-tokens --reasoning-budget-tokens N')")
     put(files / "pyproject.toml", '[project]\ndependencies = ["numpy==2.5.3", "jinja2==3.1.6"]\n')
     put(files / "bin/basalt", """#!/bin/bash
 [[ $1 == --version ]] && exit 0
 [[ $1 == serve && -s $2 && -x $4 ]] || exit 9
-echo ENGINE_OK
+echo "ENGINE_OK ${@: -3}"
 """)
     with tarfile.open(package, "w:gz") as archive:
         archive.add(files, arcname="release")
@@ -193,12 +194,13 @@ with tempfile.TemporaryDirectory(prefix="Basalt clean ") as folder:
             put(dest / "models/dummy model.basalt", "test")
         # This fixture has no real server. Exercise the reset/default path.
         (dest / ".basalt-performance.disabled").touch()
-        output = run(launch, "ENGINE_OK")
+        output = run(launch, "ENGINE_OK --reasoning-budget-tokens 4096 --fit-max-tokens")
         assert "Control Panel (rieng tu)" in output and str(dest) in output
         assert "Max Context : 32768 tokens" in output
         if windows:
             env["MAX_CONTEXT"] = "1M"
             run(launch, "Max Context : 1048576 tokens")
-            run([*launch, "512K"], "Max Context : 524288 tokens")
+            assert "Max Context : 524288 tokens" in run([*launch, "512K"],
+                "ENGINE_OK --reasoning-budget-tokens 8192 --fit-max-tokens")
             del env["MAX_CONTEXT"]
         print("PASS clean install and startup:", "default" if dest == repo else "custom")

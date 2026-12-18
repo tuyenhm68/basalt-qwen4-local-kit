@@ -18,6 +18,9 @@ SERVER = """
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json, sys, subprocess
 args = sys.argv
+if '--help' in args:
+    print('--reasoning-budget-tokens N --fit-max-tokens')
+    sys.exit()
 def flag(name):
     return args[args.index('--'+name)+1]
 assert flag('host') == '127.0.0.1'
@@ -53,6 +56,19 @@ HTTPServer(('127.0.0.1', int(flag('port'))), Handler).serve_forever()
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_limits(self):
+        with patch.object(b.subprocess, "check_output", return_value="--reasoning-budget-tokens N --fit-max-tokens") as probe:
+            for ctx, budget in [(8192,1024), (16384,2048), (32768,4096), (49153,6144),
+                                (65536,8192), (204800,8192), (524288,8192), (1048576,8192)]:
+                self.assertEqual(b.generation_flags(ctx),
+                                 ["--reasoning-budget-tokens", str(budget), "--fit-max-tokens"])
+            probe.return_value = "--fit-max-tokens"
+            self.assertEqual(b.generation_flags(8192), ["--fit-max-tokens"])
+            probe.return_value = "--reasoning-budget-tokens N"
+            self.assertEqual(b.generation_flags(8192), ["--reasoning-budget-tokens","1024"])
+            probe.side_effect = OSError()
+            self.assertEqual(b.generation_flags(8192), [])
+
     def test_choice_and_reuse(self):
         with tempfile.TemporaryDirectory() as d, patch.object(b, "ROOT", Path(d)), \
                 patch.object(b, "PROFILE", Path(d)/"profile.json"), \
@@ -161,20 +177,23 @@ class BenchmarkTests(unittest.TestCase):
             panel = (repo/"kit/local_panel.py").read_text(encoding="utf8")
             panel = panel.replace("def run_server(cmd, port, key):",
                                   "def run_server(cmd, port, key):\n    print('PROBE', cmd); return 0")
-            (root/"kit/local_panel.py").write_text(panel, encoding="utf8")
+            (root/"kit/local_panel.py").write_text(panel.replace("port=8089", "port=0"), encoding="utf8")
+            shutil.copy(repo/"kit/local_panel.html", root/"kit")
             if b.WINDOWS:
                 shutil.copy(repo/"windows/Upgrade-Launcher.ps1", root/"kit")
                 launcher.write_text('if not defined MAX_CONTEXT set "MAX_CONTEXT=32768"\n'
-                                    'set "MY_API_KEY=fixture"\nset "PORT=8089"\nset "PLE_IO=direct"\n'
+                                    f'set "MY_API_KEY=fixture"\nset "PORT={port}"\nset "PLE_IO=direct"\n'
                                     '--host 0.0.0.0 --kv k8v4')
             else:
-                launcher.write_text("MY_API_KEY=fixture\nPORT=8089\nPLE_IO=direct\nMAX_CONTEXT=32768\n")
+                launcher.write_text(f"MY_API_KEY=fixture\nPORT={port}\nPLE_IO=direct\nMAX_CONTEXT=32768\n")
                 (root/"kit/start_qwen4.sh").write_text("--host 0.0.0.0 --kv k8v4")
             start = subprocess.run(cmd[:-1]+["128K"], cwd=root, env=env, capture_output=True,
                                    text=True, timeout=20, check=True)
             self.assertIn("'--drafter', 'dflash2'", start.stdout)
             self.assertIn("'--max-context', '131072'", start.stdout)
             self.assertIn("'--kv', 'k8v4'", start.stdout)
+            self.assertIn("'--reasoning-budget-tokens', '8192'", start.stdout)
+            self.assertIn("'--fit-max-tokens'", start.stdout)
             self.assertNotIn("Starting automatic benchmark",start.stdout)
             profile.unlink()
             reuse = subprocess.run(cmd[:-1], cwd=root, env=env, capture_output=True,
@@ -196,4 +215,8 @@ class BenchmarkTests(unittest.TestCase):
                     self.assertEqual(psutil.Process(int(pid)).status(), psutil.STATUS_ZOMBIE)
             subprocess.run(cmd[:-1]+["reset"], cwd=root, env=env, check=True, timeout=20)
             self.assertFalse(profile.exists())
+            plain = subprocess.run(cmd[:-1]+["8K"], cwd=root, env=env, capture_output=True,
+                                   text=True, timeout=20, check=True)
+            self.assertIn("'--reasoning-budget-tokens', '1024'", plain.stdout)
+            self.assertIn("'--fit-max-tokens'", plain.stdout)
             self.assertTrue(next((root/'benchmarks').glob('*.json')).exists())

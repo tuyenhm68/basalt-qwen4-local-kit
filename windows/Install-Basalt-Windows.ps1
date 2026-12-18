@@ -409,6 +409,8 @@ echo Direct API  : http://127.0.0.1:%PORT%/v1 - Admin API key
 echo LAN API     : [server] network - Admin API key
 echo.
 
+set "TOKEN_LIMITS="
+for /f "delims=" %%L in ('""%BASALT_PYTHON%" -I -B "%BASALT_ROOT%\kit\benchmark.py" --limits %MAX_CONTEXT%"') do set "TOKEN_LIMITS=%%L"
 "%BASALT_ROOT%\bin\basalt.exe" serve "%MODEL_FILE%" --python "%BASALT_PYTHON%" ^
   --host 0.0.0.0 ^
   --port %PORT% ^
@@ -416,7 +418,7 @@ echo.
   --vision dynamic ^
   --kv k8v4 ^
   --max-context %MAX_CONTEXT% ^
-  --ple-io %PLE_IO%
+  --ple-io %PLE_IO% %TOKEN_LIMITS%
 exit /b %ERRORLEVEL%
 "@
 [System.IO.File]::WriteAllText($StartBatPath, ($BatContent -replace "`r?`n", "`r`n"), (New-Object System.Text.UTF8Encoding($false)))

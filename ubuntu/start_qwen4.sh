@@ -44,6 +44,11 @@ echo "LAN API     : [server] network - Admin API key"
 echo ""
 
 cd "$BASALT_ROOT"
+limits=()
+if [[ -f "$BASALT_ROOT/kit/benchmark.py" ]]; then
+    values=$("$PY_BIN" -I -B "$BASALT_ROOT/kit/benchmark.py" --limits "$MAX_CONTEXT")
+    read -r -a limits <<< "$values"
+fi
 # k8v4 does not support KV streaming. Keep the full KV cache on the GPU.
 exec "$BASALT_ROOT/bin/basalt" serve "$MODEL_FILE" --python "$PY_BIN" \
   --host 0.0.0.0 \
@@ -51,4 +56,4 @@ exec "$BASALT_ROOT/bin/basalt" serve "$MODEL_FILE" --python "$PY_BIN" \
   --api-key "$MY_API_KEY" \
   --kv k8v4 \
   --max-context "$MAX_CONTEXT" \
-  --ple-io "$PLE_IO"
+  --ple-io "$PLE_IO" "${limits[@]}"

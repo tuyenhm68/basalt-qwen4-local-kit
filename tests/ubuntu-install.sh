@@ -42,6 +42,8 @@ chmod +x "$root/.venv/bin/python3"
 cat > "$root/bin/basalt" <<'EOF'
 #!/usr/bin/env bash
 [[ $1 != --version ]] || exit 0
+[[ ${@: -3:1} == --reasoning-budget-tokens && ${@: -1} == --fit-max-tokens ]] || exit 3
+echo "budget=${@: -2:1}"
 while (( $# )); do
     if [[ $1 == --api-key ]]; then
         [[ $2 =~ ^[0-9a-f]{32}$ && $2 == "$MY_API_KEY" ]] || exit 1
@@ -52,7 +54,8 @@ while (( $# )); do
 done
 exit 1
 EOF
-touch "$root/serve/server.py" "$root/requirements.txt"
+echo 'print("--reasoning-budget-tokens N --fit-max-tokens")' > "$root/serve/server.py"
+touch "$root/requirements.txt"
 cd "$tmp"
 run_install() {
     bash "$root/install.sh" </dev/null >/dev/null
@@ -67,8 +70,8 @@ for bad in 7K 1048577 1.5M 0 2M; do
 done
 [[ $(MAX_CONTEXT=1M bash "$root/start.sh" </dev/null) == *"Max Context : 1048576 tokens"* ]]
 [[ $(MAX_CONTEXT=65536 bash "$root/start.sh" 512k </dev/null) == *"Max Context : 524288 tokens"* ]]
-[[ $(bash "$root/start.sh" 8192 </dev/null) == *"Max Context : 8192 tokens"* ]]
-[[ $(bash "$root/start.sh" </dev/null) == *"Max Context : 32768 tokens"* ]]
+[[ $(bash "$root/start.sh" 8192 </dev/null) == *"Max Context : 8192 tokens"*"budget=1024"* ]]
+[[ $(bash "$root/start.sh" </dev/null) == *"Max Context : 32768 tokens"*"budget=4096"* ]]
 echo 'PASS context override, precedence and defaults'
 [[ $(bash "$root/start.sh" </dev/null) == *"$root/models/local.basalt"* ]]
 [[ $(bash "$root/start.sh" </dev/null) == *"Control Panel (rieng tu)"*"$root/models/local.basalt"*"PASS resolved key"* ]]
