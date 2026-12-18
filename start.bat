@@ -82,9 +82,9 @@ set "RESULT=0"
 echo Usage: start.bat [context]
 echo Enter a whole number from 8192 to 1048576 tokens, or use 8K to 1M.
 echo Examples:
-echo   start.bat benchmark    Compare KV and drafter settings locally
-echo   start.bat reset        Clear saved benchmark settings
-echo   start.bat              Use the configured context
+echo   start.bat              Reuse or benchmark settings, then start Basalt
+echo   start.bat benchmark    Rerun tests, save the fastest settings and exit
+echo   start.bat reset        Use defaults until the next manual benchmark
 echo   start.bat 512K         Use 524288 tokens
 echo   start.bat 524288       Same as 512K
 echo   .\start.bat 512K       PowerShell

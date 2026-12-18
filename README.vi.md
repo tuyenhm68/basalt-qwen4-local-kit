@@ -179,7 +179,17 @@ Trước mỗi lần thử, dừng server bằng **Ctrl+C**. Chạy **một lệ
 3. Thử lại cùng một hội thoại ở mỗi mức, sau đó tăng dần độ dài đầu vào đến gần giới hạn và chừa chỗ cho câu trả lời. Ví dụ, với đầu vào 46.684 token, mức 48K chỉ còn 2.468 token. Hãy thử 64K nếu cần dành 4.096 token cho câu trả lời.
 4. So sánh tốc độ sinh token (`tg`) duy trì qua nhiều lượt với điều kiện cache tương đương. Chỉ dựa vào tốc độ đỉnh hoặc việc server khởi động thành công thì chưa đủ để đánh giá độ ổn định. Nếu hết bộ nhớ, máy dùng nhiều swap hoặc tốc độ giảm mạnh, hãy quay lại mức ổn định gần nhất.
 
-## Đo hiệu năng trên Windows và Ubuntu
+## Tự động tối ưu trên Windows và Ubuntu
+
+Sau khi cài đặt, chỉ cần chạy `start.bat` trên Windows hoặc `bash start.sh` trên Ubuntu. Nếu đã cài ngay trong repo, hãy dừng Basalt rồi chạy `git pull` trước. Bạn không cần xác nhận hay chạy thêm lệnh tối ưu.
+
+1. Launcher dùng KV và drafter trong `.basalt-performance.json` nếu cấu hình khớp với GPU, model và engine.
+2. Nếu chưa có cấu hình phù hợp, launcher tìm báo cáo JSON trong `benchmarks/` từ mới đến cũ. Báo cáo chưa chạy đủ 8 lượt vẫn dùng được. Chỉ các lượt thành công có trung vị tốc độ sinh token (TG) lớn hơn 0 mới được xếp hạng. Vì báo cáo cũ thiếu thông tin engine, bộ kit kiểm tra tên GPU, tên file model và bỏ qua báo cáo có trước thời điểm sửa file engine hoặc model.
+3. Nếu không tìm thấy kết quả dùng được, bộ kit tự đo, lưu tổ hợp nhanh nhất rồi khởi động Basalt cùng Control Panel. Lần đầu có thể mất vài phút. Các lần sau dùng lại kết quả kể cả khi bạn đổi context.
+
+Nếu không đo được tốc độ hợp lệ, launcher dùng cấu hình mặc định. Nếu chưa dừng được server tạm, quá trình khởi động sẽ dừng để tránh nạp thêm model. Context, API key và cổng được giữ nguyên.
+
+### Đo lại hoặc tắt tự động tối ưu
 
 Dừng Basalt, đóng các ứng dụng đang dùng nhiều GPU rồi chạy **một** lệnh trong thư mục cài đặt. Quá trình đo có thể mất nhiều phút vì mỗi cấu hình cần nạp lại model.
 
@@ -193,11 +203,9 @@ Chương trình lần lượt thử **k8v4 và int8** với **auto, mtp, dflash2
 
 Console hiển thị bước đang chạy, thời gian đã qua, phần trăm hoàn thành và thời gian còn lại ước tính. Nếu lượt làm nóng gặp HTTP 503, chương trình thử lại một lần. Cấu hình lỗi sẽ bị bỏ qua. Nếu chưa dừng được server tạm, benchmark lưu báo cáo một phần rồi dừng để tránh nạp thêm model. Nhấn Ctrl+C để hủy.
 
-**Sau khi đo xong**, bạn sẽ thấy câu hỏi `Save this KV and drafter for future starts? [y/N]`.
+Nếu chủ động chạy lệnh `benchmark`, chương trình luôn đo lại, tự lưu cấu hình nhanh nhất rồi thoát. Chạy lệnh khởi động bình thường để phục vụ yêu cầu. Kiểm tra dòng `Benchmark settings` trên console.
 
-- Chọn **Y** để lưu lựa chọn KV và drafter nhanh nhất vào `.basalt-performance.json`. Chọn **N** hoặc nhấn Enter để giữ nguyên cấu hình trước đó.
-- Khởi động như cũ bằng `start.bat` hoặc `bash start.sh`. Server không tự khởi động sau khi đo. Kiểm tra dòng `Saved benchmark settings` trong console. Bạn vẫn có thể chọn context lúc chạy. Nếu đổi GPU, model hoặc engine, hãy đo lại vì bộ kit sẽ bỏ qua cấu hình không còn khớp.
-- Chạy `start.bat reset` hoặc `bash start.sh reset` để xóa lựa chọn đã lưu. API key, model, context và các báo cáo được giữ nguyên.
+Chạy `start.bat reset` hoặc `bash start.sh reset` để xóa lựa chọn đã lưu và giữ cấu hình mặc định. Lệnh này tắt tự động tối ưu và đọc lại báo cáo cho đến khi bạn chạy benchmark thủ công thành công. Các báo cáo vẫn được giữ lại.
 
 | Cột | Ý nghĩa |
 |---|---|

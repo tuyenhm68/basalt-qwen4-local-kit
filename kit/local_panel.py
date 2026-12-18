@@ -257,7 +257,7 @@ def main(launcher):
             return 1
         return shortcut(launcher, port, key)
     root = Path(__file__).resolve().parents[1]
-    if (root / ".basalt-performance.json").is_file() and key not in ("", "CHANGE-ME-BEFORE-LAN-USE"):
+    if (root / "kit/benchmark.py").is_file() and key not in ("", "CHANGE-ME-BEFORE-LAN-USE"):
         import runpy
         benchmark = runpy.run_path(str(root / "kit/benchmark.py"))
         tuned = benchmark["tuned_command"](launcher, key, port)

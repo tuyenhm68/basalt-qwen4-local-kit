@@ -2,6 +2,7 @@
 import http.client
 import itertools
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -27,15 +28,7 @@ TASKS = (
 )
 
 
-def offer_save(best, identity):
-    try:
-        answer = input("Save this KV and drafter for future starts? [y/N] ")
-    except EOFError:
-        answer = ""
-    if answer.strip().lower() not in ("y", "yes"):
-        print("Settings unchanged.")
-        return
-    data = dict(identity, kv=best["kv"], drafter=best["drafter"])
+def save_profile(data):
     with tempfile.NamedTemporaryFile(dir=PROFILE.parent, delete=False) as f:
         tmp = Path(f.name)
     try:
@@ -43,27 +36,79 @@ def offer_save(best, identity):
         os.replace(tmp, PROFILE)
     finally:
         tmp.unlink(missing_ok=True)
+    PROFILE.with_suffix(".disabled").unlink(missing_ok=True)
     print("Saved. The context and other settings are unchanged.")
 
 
 def identity(model, exe, gpu):
     return dict(model=model.relative_to(ROOT).as_posix(), size=model.stat().st_size,
-                engine=exe.stat().st_mtime_ns, gpu=gpu)
+                engine=exe.stat().st_mtime_ns, gpu=gpu, model_time=model.stat().st_mtime_ns)
 
 
-def saved_flags(model, exe):
-    if not PROFILE.exists():
-        return []
+def winner(rows):
+    if not isinstance(rows, list):
+        return None
+    valid = [r for r in rows if isinstance(r, dict) and not r.get("error") and not r.get("cleanup_error")
+             and (r.get("kv"), r.get("drafter")) in PROFILES
+             and type(r.get("tg")) in (int, float) and 0 < r["tg"] < math.inf]
+    return max(valid, key=lambda r: r["tg"], default=None)
+
+
+def matches(data, machine):
+    # Older saved profiles did not include the model modification time.
+    return isinstance(data, dict) and all(data.get(k, v if k == "model_time" else None) == v
+                                          for k, v in machine.items())
+
+
+def previous_result(machine):
+    for path in sorted((ROOT / "benchmarks").glob("benchmark-*.json"), reverse=True):
+        try:
+            report = json.loads(path.read_text(encoding="utf-8-sig"))
+            if not isinstance(report, dict):
+                continue
+            if "identity" in report:
+                if not matches(report["identity"], machine):
+                    continue
+            elif (report.get("gpu") != machine["gpu"] or
+                  report.get("model") != Path(machine["model"]).name or
+                  path.stat().st_mtime_ns < max(machine["engine"], machine["model_time"])):
+                continue
+            rows = report.get("results")
+            best = winner(rows)
+            if best:
+                print(f"Using {path.name} ({len(rows)}/{len(PROFILES)} profiles recorded).", flush=True)
+                return best
+        except (OSError, ValueError, RecursionError):
+            continue
+
+
+def select_profile(machine, launcher):
+    if PROFILE.with_suffix(".disabled").exists():
+        return None
+    if PROFILE.exists():
+        try:
+            data = json.loads(PROFILE.read_text(encoding="utf8"))
+            if matches(data, machine) and (data.get("kv"), data.get("drafter")) in PROFILES:
+                return data
+        except (OSError, ValueError, RecursionError):
+            pass
+    best = previous_result(machine)
+    if not best:
+        print("No compatible results. Starting automatic benchmark...", flush=True)
+        best = benchmark(launcher)
+        if not best:
+            print("No usable timing data. Starting with launcher defaults.", flush=True)
+            return None
     try:
-        data = json.loads(PROFILE.read_text(encoding="utf8"))
-        kv, drafter = data["kv"], data["drafter"]
-        if ((kv, drafter) not in PROFILES or
-                any(data.get(k) != v for k, v in identity(model, exe, gpu_info()[0]).items())):
-            raise ValueError()
-    except (OSError, ValueError, KeyError, TypeError):
-        print("Ignoring invalid or outdated benchmark settings. Run benchmark again.", flush=True)
-        return []
-    print(f"Saved benchmark settings: KV={kv}, drafter={drafter}", flush=True)
+        save_profile(dict(machine, kv=best["kv"], drafter=best["drafter"]))
+    except OSError:
+        print("Could not save profile. Using it for this launch only.", flush=True)
+    return best
+
+
+def profile_flags(data):
+    kv, drafter = data["kv"], data["drafter"]
+    print(f"Benchmark settings: KV={kv}, drafter={drafter}", flush=True)
     return ["--kv", kv] + ([] if drafter == "auto" else ["--drafter", drafter])
 
 
@@ -306,9 +351,18 @@ def tuned_command(launcher, key, port):
     if "--host 0.0.0.0" not in text or "--kv k8v4" not in text:
         print("Custom launcher detected. Keeping its settings.", flush=True)
         return None
-    flags = saved_flags(models[0], exe)
-    if not flags:
+    gpu = gpu_info()[0]
+    if gpu == "unknown":
+        print("GPU unavailable for tuning. Keeping launcher defaults.", flush=True)
         return None
+    try:
+        data = select_profile(identity(models[0], exe, gpu), launcher)
+    except (OSError, ValueError, ImportError, subprocess.SubprocessError) as exc:
+        print(f"Auto benchmark unavailable ({type(exc).__name__}). Using launcher defaults.", flush=True)
+        return None
+    if not data:
+        return None
+    flags = profile_flags(data)
     ctx, ple, _ = settings(launcher if WINDOWS else None)
     if WINDOWS:
         os.environ["BASALT_PLE_CACHED"] = "1"
@@ -318,15 +372,12 @@ def tuned_command(launcher, key, port):
             *(["--vision", "dynamic"] if "--vision dynamic" in text else [])]
 
 
-def main():
-    try:
-        import psutil
-    except ImportError:
-        raise SystemExit("Benchmark requires psutil in the Basalt environment. Repair the installation.")
-    ctx, ple, port = settings(sys.argv[1] if WINDOWS else None)
+def benchmark(launcher=None):
+    import psutil
+    ctx, ple, port = settings(launcher if WINDOWS else None)
     exe = ROOT / "bin" / ("basalt.exe" if WINDOWS else "basalt")
     if not exe.is_file() or not (ROOT/"serve/server.py").is_file():
-        raise SystemExit("Install Basalt first.")
+        raise FileNotFoundError("Install Basalt first.")
     with socket.socket() as sock:
         if sock.connect_ex((HOST, port)) == 0:
             raise SystemExit(f"Port {port} is busy. Stop Basalt before benchmarking.")
@@ -349,6 +400,7 @@ def main():
     print(f"Report: {path}", flush=True)
     started = time.monotonic()
     machine = identity(model, exe, report["gpu"])
+    report["identity"] = machine
     for index, (kv, drafter) in enumerate(PROFILES, 1):
         print(f"\n[{index}/{len(PROFILES)}] KV={kv} | Drafter={drafter}", flush=True)
         row = dict(kv=kv, drafter=drafter)
@@ -371,24 +423,25 @@ def main():
                   for k,w in zip(("pp","tg","acc","end_to_end","vram_mib","ram_mib"), (8,8,5,9,8,7))]
         print(f"{row['kv']:5} {row['drafter']:7} | " + row.get("error", " | ".join(values)))
     print(f"Report: {path}")
-    valid = [r for r in report["results"] if r.get("tg")]
-    if valid:
-        best = max(valid, key=lambda r:r["tg"])
+    best = winner(report["results"])
+    if best:
         print(f"Best measured median TG: {best['kv']} / {best['drafter']} ({best['tg']} tok/s)")
-        offer_save(best, machine)
-        print("Start Basalt with " + ("start.bat" if WINDOWS else "bash start.sh"))
-    elif not any(r.get("samples") for r in report["results"]):
-        raise SystemExit("No profile completed. Check the installed engine, model and available memory.")
-    else:
-        print("No decode timings available. E2E includes prompt processing.")
+        return dict(machine, kv=best["kv"], drafter=best["drafter"])
 
 
 if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["--reset"]:
+            PROFILE.with_suffix(".disabled").touch()
             PROFILE.unlink(missing_ok=True)
-            print("Saved benchmark settings cleared. Start Basalt to use the launcher defaults.")
+            print("Using launcher defaults until the next successful manual benchmark.")
         else:
-            main()
+            result = benchmark(sys.argv[1] if WINDOWS else None)
+            if not result:
+                sys.exit("No usable timings. Previous settings unchanged.")
+            save_profile(result)
+            print("Start Basalt with " + ("start.bat" if WINDOWS else "bash start.sh"))
+    except (ImportError, OSError, ValueError) as exc:
+        sys.exit(f"Benchmark unavailable: {exc}")
     except KeyboardInterrupt:
         sys.exit("Benchmark cancelled.")

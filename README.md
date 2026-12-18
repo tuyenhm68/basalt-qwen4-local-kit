@@ -179,7 +179,17 @@ Stop the server with **Ctrl+C** before each test. Run **one command** from the i
 3. Replay the same conversation at each setting, then test longer inputs close to the limit, leaving room for the reply. For example, a 46,684-token prompt leaves only 2,468 tokens at 48K. Use 64K to test a 4,096-token reply.
 4. Compare sustained generation speed (`tg`) across several runs with similar cache conditions. A brief speed peak or a successful startup alone cannot establish stability. If you see out-of-memory errors, heavy swapping or a sharp slowdown, return to the last stable setting.
 
-## Benchmark on Windows and Ubuntu
+## Automatic tuning on Windows and Ubuntu
+
+After installation, just run `start.bat` on Windows or `bash start.sh` on Ubuntu. For an existing installation in the cloned repo, stop Basalt and run `git pull` first. No confirmation or separate tuning command is required.
+
+1. The launcher uses the saved KV and drafter in `.basalt-performance.json` if they match the GPU, model and engine.
+2. Otherwise it searches `benchmarks/` from newest to oldest for a compatible JSON report. Partial reports are usable. Only successful profiles with a positive median generation speed (TG) compete. Older reports lack engine metadata, so the kit checks GPU name, model filename and whether the report predates the engine or model file.
+3. With no usable result, the kit benchmarks automatically, saves the fastest measured combination and starts Basalt with the Control Panel. The first launch can take several minutes. Later starts reuse the result, even when you change context.
+
+If the test yields no valid timings, the launcher uses its defaults. If a temporary server cannot be stopped, startup halts to avoid loading a second model. The kit leaves your context, API key and port unchanged.
+
+### Rerun or disable tuning
 
 Stop Basalt first, close other GPU workloads and run **one** command from the installation folder. The test can take several minutes and loads the model separately for each profile.
 
@@ -193,11 +203,9 @@ It compares **k8v4 and int8** with **auto, mtp, dflash2 and dmtp**. Auto leaves 
 
 The console shows the current step, elapsed time, progress and estimated time remaining. A warm-up HTTP 503 gets one retry. Failed profiles are skipped. If the temporary server cannot be stopped, the benchmark saves a partial report and stops before loading another model. Press Ctrl+C to cancel.
 
-**After the benchmark**, answer `Save this KV and drafter for future starts? [y/N]`:
+An explicit `benchmark` always measures again, saves the winner automatically and exits. Start normally to serve requests. Look for `Benchmark settings` in the console.
 
-- **Y** saves only the winning KV and drafter in `.basalt-performance.json`. **N** or Enter keeps the previous settings.
-- Start normally with `start.bat` or `bash start.sh`. The server does not start automatically. Check for `Saved benchmark settings` in the console. Context overrides still work. Rerun the benchmark if you change GPU, model or engine. The kit ignores mismatched profiles.
-- Run `start.bat reset` or `bash start.sh reset` to remove the saved choice. Your API key, model, context and reports are preserved.
+Use `start.bat reset` or `bash start.sh reset` to clear the saved choice and keep launcher defaults. This disables automatic tuning and report reuse until a manual benchmark succeeds. Reports are preserved.
 
 | Column | Meaning |
 |---|---|

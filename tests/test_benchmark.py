@@ -67,25 +67,33 @@ class BenchmarkTests(unittest.TestCase):
             launcher = b.ROOT/"launcher"
             launcher.write_text('set "PLE_IO=direct"\n--host 0.0.0.0 --kv k8v4')
             identity = b.identity(model, exe, "test gpu")
-            winner = dict(kv="int8", drafter="mtp")
-            with patch("builtins.input", return_value="Y"):
-                b.offer_save(winner, identity)
+            folder = b.ROOT/"benchmarks"
+            folder.mkdir()
+            rows = [dict(kv="k8v4", drafter="auto", tg=100),
+                    dict(kv="int8", drafter="mtp", tg=110),
+                    dict(kv="int8", drafter="dmtp", tg=999, error="HTTP 503"),
+                    dict(kv="invalid", drafter="auto", tg=999),
+                    dict(kv="int8", drafter="auto", tg="invalid")]
+            report = dict(gpu="test gpu",model=model.name,context=65536,results=rows)
+            (folder/"benchmark-1.json").write_text(json.dumps(report))
+            (folder/"benchmark-2.json").write_text(json.dumps(dict(report,gpu="other")))
+            (folder/"benchmark-3.json").write_text("{broken")
             cmd = b.tuned_command(launcher, "test-only", 8888)
             for flag, value in [("--kv","int8"),("--drafter","mtp"),("--port","8888"),
                                 ("--max-context","131072"),("--ple-io","direct")]:
                 self.assertEqual(cmd[cmd.index(flag)+1], value)
             before = b.PROFILE.read_bytes()
-            for answer in ("n", ""):
-                with patch("builtins.input", return_value=answer):
-                    b.offer_save(dict(kv="k8v4",drafter="auto"), identity)
-                self.assertEqual(b.PROFILE.read_bytes(),before)
-            with patch("builtins.input", side_effect=EOFError):
-                b.offer_save(winner, identity)
+            with patch.object(b, "previous_result", side_effect=AssertionError):
+                self.assertEqual(b.select_profile(identity, launcher)["kv"], "int8")
             self.assertEqual(b.PROFILE.read_bytes(),before)
-            model.write_bytes(b"other")
-            self.assertIsNone(b.tuned_command(launcher, "test-only", 8888))
-            b.PROFILE.write_text("not json")
-            self.assertIsNone(b.tuned_command(launcher, "test-only", 8888))
+            with patch.object(b, "benchmark", return_value=None) as run:
+                self.assertIsNone(b.select_profile(dict(identity, engine=identity["engine"]+10**12), launcher))
+                run.assert_called_once()
+                b.PROFILE.write_text("not json")
+                self.assertEqual(b.select_profile(identity, launcher)["drafter"], "mtp")
+                b.PROFILE.with_suffix(".disabled").touch()
+                self.assertIsNone(b.select_profile(identity, launcher))
+                run.assert_called_once()
 
     def test_missing_timings(self):
         sample = b.metrics(dict(choices=[{}], usage=dict(completion_tokens=12)), 2)
@@ -111,7 +119,9 @@ class BenchmarkTests(unittest.TestCase):
                 sock.bind((b.HOST,0))
                 port = sock.getsockname()[1]
             env = dict(os.environ, MAX_CONTEXT='512K')
-            shutil.copy(repo/'kit/benchmark.py', root/'kit')
+            source = (repo/'kit/benchmark.py').read_text(encoding="utf8")
+            (root/'kit/benchmark.py').write_text(source.replace("def gpu_info():",
+                "def gpu_info():\n    return ['Test GPU', '4096']"), encoding="utf8")
             if b.WINDOWS:
                 shutil.copy(repo/'start.bat',root)
                 (root/'kit/Find-Conda.ps1').write_text("'" + sys.executable.replace("'","''") + "'")
@@ -130,7 +140,7 @@ class BenchmarkTests(unittest.TestCase):
             if not b.WINDOWS:
                 cmd = ["bash","start.sh","benchmark"]
             original = launcher.read_bytes()
-            proc = subprocess.run(cmd, cwd=root, env=env, input="Y\n", capture_output=True, text=True, timeout=110)
+            proc = subprocess.run(cmd, cwd=root, env=env, input="", capture_output=True, text=True, timeout=110)
             self.assertEqual(proc.returncode,0,proc.stdout+proc.stderr)
             self.assertEqual(original,launcher.read_bytes())
             report = json.loads(next((root/'benchmarks').glob('*.json')).read_text())
@@ -165,6 +175,21 @@ class BenchmarkTests(unittest.TestCase):
             self.assertIn("'--drafter', 'dflash2'", start.stdout)
             self.assertIn("'--max-context', '131072'", start.stdout)
             self.assertIn("'--kv', 'k8v4'", start.stdout)
+            self.assertNotIn("Starting automatic benchmark",start.stdout)
+            profile.unlink()
+            reuse = subprocess.run(cmd[:-1], cwd=root, env=env, capture_output=True,
+                                   text=True, timeout=20, check=True)
+            self.assertIn("Using benchmark-", reuse.stdout)
+            self.assertIn("'--drafter', 'dflash2'", reuse.stdout)
+            profile.unlink()
+            for file in (root/"benchmarks").glob("*.json"):
+                file.unlink()
+            first = subprocess.run(cmd[:-1], cwd=root, env=env, input="", capture_output=True,
+                                   text=True, timeout=110)
+            self.assertEqual(first.returncode,0,first.stdout+first.stderr)
+            self.assertIn("Starting automatic benchmark",first.stdout)
+            self.assertIn("'--drafter', 'dflash2'", first.stdout)
+            self.assertTrue(profile.exists())
             import psutil
             for pid in (root/"children.txt").read_text().splitlines():
                 if psutil.pid_exists(int(pid)):

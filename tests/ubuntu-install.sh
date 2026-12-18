@@ -7,6 +7,7 @@ trap 'rm -rf -- "$tmp"' EXIT
 export HOME="$tmp/test home"
 root="$tmp/repo with spaces"
 mkdir -p "$HOME" "$root"
+touch "$root/.basalt-performance.disabled"
 cp -R "$repo/ubuntu" "$repo/kit" "$repo/start.sh" "$repo/install.sh" "$root/"
 [[ $(bash "$root/start.sh" --help) == *"Usage: bash start.sh"* ]]
 if hint=$(bash "$root/start.sh" 512 K 2>&1); then exit 1; else [[ $? == 2 ]]; fi

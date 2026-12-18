@@ -8,9 +8,9 @@ help_text() {
 Usage: bash start.sh [context]
 Enter a whole number from 8192 to 1048576 tokens, or use 8K to 1M.
 Examples:
-  bash start.sh benchmark    Compare KV and drafter settings locally
-  bash start.sh reset        Clear saved benchmark settings
-  bash start.sh              Use the configured context
+  bash start.sh              Reuse or benchmark settings, then start Basalt
+  bash start.sh benchmark    Rerun tests, save the fastest settings and exit
+  bash start.sh reset        Use defaults until the next manual benchmark
   bash start.sh 512K         Use 524288 tokens
   bash start.sh 524288       Same as 512K
 Other commands: bash start.sh key, bash start.sh url, bash start.sh model
@@ -87,7 +87,7 @@ for server in kit/start_qwen4.sh start_qwen4.sh ubuntu/start_qwen4.sh; do
         exec "$PY_BIN" -I -B "$here/kit/local_panel.py" "$action"
     fi
     if [[ -f "$here/kit/local_panel.py" ]]; then
-        if [[ -f "$here/.basalt-performance.json" ]]; then
+        if [[ -f "$here/kit/benchmark.py" ]]; then
             cuda_library_path
             export MAX_CONTEXT PLE_IO
             export PATH="${PY_BIN%/*}:$PATH"

@@ -26,6 +26,7 @@ models/.download.lock
 .basalt-updates/
 /benchmarks/
 /.basalt-performance.json
+/.basalt-performance.disabled
 .basalt-release.json
 .basalt-compute
 

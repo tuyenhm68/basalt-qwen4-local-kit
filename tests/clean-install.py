@@ -191,6 +191,8 @@ with tempfile.TemporaryDirectory(prefix="Basalt clean ") as folder:
         assert (dest / "kit/local_panel.html").is_file()
         if windows:
             put(dest / "models/dummy model.basalt", "test")
+        # This fixture has no real server. Exercise the reset/default path.
+        (dest / ".basalt-performance.disabled").touch()
         output = run(launch, "ENGINE_OK")
         assert "Control Panel (rieng tu)" in output and str(dest) in output
         assert "Max Context : 32768 tokens" in output
