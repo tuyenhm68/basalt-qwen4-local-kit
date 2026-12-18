@@ -7,7 +7,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 helpers=(download_model.sh python-env.sh start_qwen4.sh)
-panel_files=(local_panel.py local_panel.html ubuntu_config.py)
+panel_files=(local_panel.py local_panel.html ubuntu_config.py benchmark.py)
 for file in "${helpers[@]}" ../start.sh "${panel_files[@]/#/../kit/}"; do
     if [[ ! -f "$SCRIPT_DIR/$file" ]]; then
         echo "[LOI] Thieu $file. Hay giai nen day du repo truoc khi cai." >&2

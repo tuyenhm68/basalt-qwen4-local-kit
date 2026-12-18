@@ -8,6 +8,7 @@ help_text() {
 Usage: bash start.sh [context]
 Enter a whole number from 8192 to 1048576 tokens, or use 8K to 1M.
 Examples:
+  bash start.sh benchmark    Compare KV and drafter settings locally
   bash start.sh              Use the configured context
   bash start.sh 512K         Use 524288 tokens
   bash start.sh 524288       Same as 512K
@@ -23,11 +24,11 @@ usage() {
 action="${1:-start}"
 case "$action" in
     -h|--help) help_text; exit 0 ;;
-    start|key|url|model) ;;
+    start|key|url|model|benchmark) ;;
     *) MAX_CONTEXT=$action; action=start ;;
 esac
 tokens=''
-if [[ $action == start && -n ${MAX_CONTEXT:-} ]]; then
+if [[ ( $action == start || $action == benchmark ) && -n ${MAX_CONTEXT:-} ]]; then
     [[ $MAX_CONTEXT =~ ^([1-9][0-9]{0,6})([KkMm]?)$ ]] || usage
     tokens=${BASH_REMATCH[1]}
     case ${BASH_REMATCH[2]} in
@@ -64,6 +65,12 @@ for server in kit/start_qwen4.sh start_qwen4.sh ubuntu/start_qwen4.sh; do
         exit 1
     fi
     source "$config"
+    if [[ $action == benchmark ]]; then
+        cuda_library_path
+        export MAX_CONTEXT=${tokens:-${MAX_CONTEXT:-32768}} PORT PLE_IO
+        unset MY_API_KEY
+        exec "$PY_BIN" -I -B "$here/kit/benchmark.py"
+    fi
     if [[ $action == start && -n ${tokens:-} ]]; then export MAX_CONTEXT=$tokens; fi
     if [[ -z ${MY_API_KEY:-} ]]; then
         echo '[LOI] Khong doc duoc API key trong .basalt-config.' >&2

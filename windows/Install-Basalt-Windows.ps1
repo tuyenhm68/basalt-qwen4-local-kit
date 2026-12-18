@@ -257,7 +257,7 @@ if ($ComputeCap -eq '8.6') {
     $ModelHash = '09bc931b1a7b8e2544fcc2b9d8c567f72e778fd4b4cbad0d7c21f7a74e3d07c0'
 }
 $ModelUrl = "https://huggingface.co/$ModelRepo/resolve/$Revision/$Pack"
-$RuntimeFiles = 'start.bat','kit\local_panel.py','kit\local_panel.html',
+$RuntimeFiles = 'start.bat','kit\local_panel.py','kit\local_panel.html','kit\benchmark.py',
     'kit\basalt_update.py','windows\Find-Conda.ps1','windows\Update-Basalt-Windows.ps1','windows\Upgrade-Launcher.ps1'
 if (!$ModelOnly -and !$CheckOnly) {
     foreach ($name in $RuntimeFiles) {

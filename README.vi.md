@@ -179,6 +179,29 @@ Trước mỗi lần thử, dừng server bằng **Ctrl+C**. Chạy **một lệ
 3. Thử lại cùng một hội thoại ở mỗi mức, sau đó tăng dần độ dài đầu vào đến gần giới hạn và chừa chỗ cho câu trả lời. Ví dụ, với đầu vào 46.684 token, mức 48K chỉ còn 2.468 token. Hãy thử 64K nếu cần dành 4.096 token cho câu trả lời.
 4. So sánh tốc độ sinh token (`tg`) duy trì qua nhiều lượt với điều kiện cache tương đương. Chỉ dựa vào tốc độ đỉnh hoặc việc server khởi động thành công thì chưa đủ để đánh giá độ ổn định. Nếu hết bộ nhớ, máy dùng nhiều swap hoặc tốc độ giảm mạnh, hãy quay lại mức ổn định gần nhất.
 
+## Đo hiệu năng trên Windows và Ubuntu
+
+Dừng Basalt, đóng các ứng dụng đang dùng nhiều GPU rồi chạy **một** lệnh trong thư mục cài đặt. Quá trình đo có thể mất nhiều phút vì mỗi cấu hình cần nạp lại model.
+
+| CMD | PowerShell | Ubuntu |
+|---|---|---|
+| `start.bat benchmark` | `.\start.bat benchmark` | `bash start.sh benchmark` |
+
+Benchmark dùng context đã lưu hoặc biến `MAX_CONTEXT`. Ví dụ trên Ubuntu, chạy `MAX_CONTEXT=128K bash start.sh benchmark`. Trên Windows, đặt biến môi trường theo hướng dẫn phía trên rồi chạy lệnh đo. Nếu có nhiều model, hãy kiểm tra tên file trên màn hình. Benchmark chọn file đầu tiên theo thứ tự tên.
+
+Chương trình lần lượt thử **k8v4 và int8** với **auto, mtp, dflash2 và dmtp**. Ở chế độ auto, engine tự chọn nên có thể trùng với một cấu hình khác. Mỗi server tạm chỉ lắng nghe trên máy cục bộ với cổng và khóa ngẫu nhiên. Các cấu hình dùng cùng chế độ PLE, chạy từng yêu cầu một, gồm một lượt làm nóng và ba lượt đo (giải thích, viết code, xuất JSON). Mỗi câu trả lời khi đo có giới hạn 192 token. Nếu một cấu hình lỗi, chương trình ghi nhận rồi thử tiếp. Nhấn Ctrl+C để dừng. Benchmark giữ nguyên launcher và không tự áp dụng cấu hình nhanh nhất.
+
+| Cột | Ý nghĩa |
+|---|---|
+| PP / TG | Trung vị tốc độ đọc đầu vào và sinh câu trả lời do Basalt báo cáo, tính bằng token/giây |
+| ACC | Trung vị tỷ lệ token dự đoán được chấp nhận |
+| E2E | Trung vị số token đầu ra mỗi giây, tính cả thời gian xử lý đầu vào và gọi API nội bộ |
+| VRAM / RAM | Mức sử dụng cao nhất lấy mẫu được trên GPU 0 và toàn hệ thống, tính bằng MiB, gồm cả ứng dụng khác |
+
+Chương trình xếp hạng theo trung vị **TG** của các cấu hình hoàn thành và có đủ số liệu. Dấu gạch ngang biểu thị dữ liệu không có. Hãy so sánh trên cùng máy, cùng model và context. Các câu hỏi ngắn chưa đánh giá khả năng dùng hết context, chất lượng câu trả lời hay hiệu năng khi nhiều người dùng đồng thời.
+
+Sau mỗi cấu hình, chương trình lưu số liệu từng lượt và lỗi vào `benchmarks/benchmark-YYYYMMDD-HHMMSS.json`. Nếu cài ngay trong repo, chỉ cần `git pull` để nhận script benchmark. Nếu cài ở thư mục riêng, dùng bộ cài để cập nhật bản sao đó.
+
 ## Cập nhật bộ script
 
 **Cập nhật engine trên Windows.** Trong thư mục cài đặt, chạy `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-Basalt-Windows.ps1 -CheckOnly`. Để cập nhật, dừng Basalt và chạy lại lệnh trên sau khi bỏ `-CheckOnly`. Nếu script cũ báo thiếu `..\basalt_update.py`, hãy chạy `git pull` rồi chạy lại `install.bat` cho đúng thư mục cài đặt cũ. Bộ cài sao lưu script cũ trước khi thay thế. Trong repo đã clone, bạn cũng có thể chạy trực tiếp `.\windows\Update-Basalt-Windows.ps1`.

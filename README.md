@@ -179,6 +179,29 @@ Stop the server with **Ctrl+C** before each test. Run **one command** from the i
 3. Replay the same conversation at each setting, then test longer inputs close to the limit, leaving room for the reply. For example, a 46,684-token prompt leaves only 2,468 tokens at 48K. Use 64K to test a 4,096-token reply.
 4. Compare sustained generation speed (`tg`) across several runs with similar cache conditions. A brief speed peak or a successful startup alone cannot establish stability. If you see out-of-memory errors, heavy swapping or a sharp slowdown, return to the last stable setting.
 
+## Benchmark on Windows and Ubuntu
+
+Stop Basalt first, close other GPU workloads and run **one** command from the installation folder. The test can take several minutes and loads the model separately for each profile.
+
+| CMD | PowerShell | Ubuntu |
+|---|---|---|
+| `start.bat benchmark` | `.\start.bat benchmark` | `bash start.sh benchmark` |
+
+The benchmark uses the saved context or `MAX_CONTEXT`. For example, run `MAX_CONTEXT=128K bash start.sh benchmark` on Ubuntu. On Windows, set the environment variable as shown above before running the command. If several packs are present, check the printed filename. The benchmark takes the first in alphabetical order.
+
+It compares **k8v4 and int8** with **auto, mtp, dflash2 and dmtp**. Auto leaves the choice to the engine and may duplicate another profile. Each temporary server listens on loopback with a random port and key. It runs one request at a time with the same PLE setting, one warm-up and three measured prompts (explanation, code, JSON). Each measured reply is limited to 192 tokens. Failed profiles are marked as skipped. Press Ctrl+C to stop. The benchmark never changes your launcher or applies the winning profile.
+
+| Column | Meaning |
+|---|---|
+| PP / TG | Median prompt processing and generation speeds in tokens/s, as reported by Basalt |
+| ACC | Median percentage of offered draft tokens accepted |
+| E2E | Median output tokens/s including prompt processing and local API overhead |
+| VRAM / RAM | Highest sampled usage in MiB on GPU 0 and across the system, including other programs |
+
+The fastest profile is ranked by median **TG** among completed profiles with timing data. A dash indicates unavailable data. Compare results on the same machine with the same model and context. Short prompts do not test full context capacity, answer quality or concurrent throughput.
+
+The kit saves per-request metrics and errors after each profile in `benchmarks/benchmark-YYYYMMDD-HHMMSS.json`. For installations inside the cloned repo, `git pull` installs the benchmark scripts. For a separate destination, refresh the installed files with the installer.
+
 ## Updating the kit
 
 **Windows engine updates.** From the installation folder, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-Basalt-Windows.ps1 -CheckOnly`. To install an update, stop Basalt and repeat the command without `-CheckOnly`. If an older launcher reports a missing `..\basalt_update.py`, pull the latest kit and rerun `install.bat` for the same installation folder. The installer backs up the old launcher before replacing it. In a cloned repo, you can also use `.\windows\Update-Basalt-Windows.ps1` directly.

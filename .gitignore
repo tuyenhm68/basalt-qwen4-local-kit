@@ -24,6 +24,7 @@ key.txt
 *.basalt.part*
 models/.download.lock
 .basalt-updates/
+/benchmarks/
 .basalt-release.json
 .basalt-compute
 
